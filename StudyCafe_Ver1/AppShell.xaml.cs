@@ -6,15 +6,14 @@ public partial class AppShell : Shell
     {
         InitializeComponent();
 
-        FlyoutBehavior = FlyoutBehavior.Disabled;   // tắt menu trượt bên trái
-        Items.Clear();                              // bỏ trang MainPage mặc định
-        Items.Add(new ShellContent
-        {
-            Title = "Tổng quan",
-            Route = "TongQuan",
-            ContentTemplate = new DataTemplate(typeof(DashboardPage))
-        });
+        FlyoutBehavior = FlyoutBehavior.Disabled;   // tắt menu trượt bên trái, điều hướng bằng thanh trên (AppHeader)
+        AddPage("TongQuan", typeof(DashboardPage));
+        AddPage("Bookings", typeof(BookingsPage));
+        AddPage("Order", typeof(OrderPage));
 
-        // TODO [Điều hướng]: thêm các trang khác ở đây
+        // TODO [Điều hướng]: thêm các trang khác ở đây và trong AppPage.OnNavigate
     }
+
+    void AddPage(string route, Type page) =>
+        Items.Add(new ShellContent { Route = route, ContentTemplate = new DataTemplate(page) });
 }

@@ -87,6 +87,21 @@ public static class Theme
         TextColor = MutedColor
     };
 
+    // ===== Ô NHẬP =====
+    /// Nhãn + ô nhập (Entry, Picker, DatePicker, TimePicker) cùng font và màu.
+    public static View Field(string label, View input)
+    {
+        switch (input)
+        {
+            case Entry e: e.FontFamily = FontRegular; e.TextColor = Text; e.FontSize = 14; break;
+            case Picker p: p.FontFamily = FontRegular; p.TextColor = Text; p.FontSize = 14; break;
+            case DatePicker d: d.FontFamily = FontRegular; d.TextColor = Text; d.FontSize = 14; break;
+            case TimePicker t: t.FontFamily = FontRegular; t.TextColor = Text; t.FontSize = 14; break;
+        }
+        SemanticProperties.SetDescription(input, label);
+        return new VerticalStackLayout { Spacing = 4, Children = { MutedLabel(label, 12), input } };
+    }
+
     // ===== THẺ (CARD) =====
     public static Border CardBox(View content, Color? background = null, double radius = 28, Thickness? padding = null) => new()
     {

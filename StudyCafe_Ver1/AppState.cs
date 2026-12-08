@@ -14,9 +14,10 @@ public static class AppState
     /// Ngôn ngữ mặc định: tiếng Anh.
     public static AppLanguage Language { get; set; } = AppLanguage.English;
 
-    // TODO [Đăng nhập]: gán vai trò và tên thật sau khi đăng nhập (đọc từ NhanVien + VaiTro).
+    // Người đang đăng nhập, gán trong Db.LoginAsync
+    public static int StaffId { get; set; }
     public static UserRole Role { get; set; } = UserRole.Staff;
-    public static string StaffName { get; set; } = "Kiệt";
+    public static string StaffName { get; set; } = "";
 
     public static bool IsOwner => Role == UserRole.Owner;
     public static bool IsEnglish => Language == AppLanguage.English;
