@@ -135,6 +135,10 @@ public static class Db
                          r.GetString(5), r.GetDateTime(6), r.GetDateTime(7), r.GetInt32(8), r.GetString(9)),
         ("@day", day.Date));
 
+    /// Họ tên khách theo số điện thoại, null nếu chưa có.
+    public static async Task<string?> FindCustomerAsync(string phone) =>
+        (await QueryAsync("SELECT HoTen FROM KhachHang WHERE SDT = @s", r => r.GetString(0), ("@s", phone))).FirstOrDefault();
+
     public static Task SaveBookingAsync(int? bookingId, int spotId, string phone, string name,
                                         DateTime start, DateTime end, int people) =>
         ExecAsync("sp_DatCho", ("@MaDat", bookingId), ("@MaCho", spotId), ("@SDT", phone), ("@HoTen", name),

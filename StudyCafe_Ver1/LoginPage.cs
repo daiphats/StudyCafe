@@ -1,12 +1,16 @@
 namespace StudyCafe_Ver1;
 
-/// <summary>Màn hình đăng nhập, hiện trước khi vào Dashboard.</summary>
+/// <summary>
+/// Form đăng nhập. Nằm đè lên Dashboard (xem App.xaml.cs): đăng nhập đúng thì form ẩn đi, Dashboard hiện ra;
+/// đăng xuất thì chính form này hiện lại. Lỗi hiện thành hộp thoại, phải bấm OK mới tắt.
+/// </summary>
 public class LoginPage : ContentPage
 {
     static string L(string en, string vi) => AppState.L(en, vi);
 
     string username = "";
     string password = "";
+    bool showPassword;
 
     public LoginPage()
     {
@@ -14,40 +18,80 @@ public class LoginPage : ContentPage
         Render();
     }
 
+    /// Gọi khi đăng xuất: xóa mật khẩu cũ, giữ tên đăng nhập.
+    public void Reset()
+    {
+        password = "";
+        showPassword = false;
+        Render();
+    }
+
     void Render()
     {
-        var user = new Entry { Text = username, Placeholder = L("Username", "Tên đăng nhập") };
-        var pass = new Entry { Text = password, Placeholder = L("Password", "Mật khẩu"), IsPassword = true };
+        var user = new Entry { Text = username, Placeholder = L("e.g. nhanvien", "VD: nhanvien"), MaxLength = 50 };
+        var pass = new Entry { Text = password, Placeholder = L("Your password", "Mật khẩu của bạn"), IsPassword = !showPassword, MaxLength = 100 };
         user.TextChanged += (s, e) => username = e.NewTextValue ?? "";
         pass.TextChanged += (s, e) => password = e.NewTextValue ?? "";
 
-        var error = Theme.BodyLabel("", 13);
-        var errorBox = Theme.CardBox(error, Theme.Warn, radius: 16, padding: new Thickness(14, 10));
-        errorBox.IsVisible = false;
+        // Nút con mắt: hiện / ẩn mật khẩu
+        var eye = new Border
+        {
+            WidthRequest = 38,
+            HeightRequest = 38,
+            BackgroundColor = Colors.Transparent,
+            StrokeThickness = 0,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(19) },
+            VerticalOptions = LayoutOptions.Center
+        };
+        void ShowEye()
+        {
+            eye.Content = Theme.Icon(showPassword ? Theme.Icons.EyeOff : Theme.Icons.Eye, Theme.MutedColor, 18);
+            var tip = showPassword ? L("Hide password", "Ẩn mật khẩu") : L("Show password", "Hiện mật khẩu");
+            SemanticProperties.SetDescription(eye, tip);
+            ToolTipProperties.SetText(eye, tip);
+        }
+        ShowEye();
+        Theme.OnTap(eye, () =>
+        {
+            showPassword = !showPassword;
+            pass.IsPassword = !showPassword;
+            ShowEye();
+        });
 
         var login = Theme.PrimaryButton(L("Log in", "Đăng nhập"));
 
         async Task LoginAsync()
         {
             if (!login.IsEnabled) return;
-            login.IsEnabled = false;
-            string? message = null;
-            try
+            string? error;
+            if (username.Trim().Length == 0 || password.Length == 0)
+                error = L("Enter your username and password.", "Hãy nhập tên đăng nhập và mật khẩu.");
+            else
             {
-                if (await Db.LoginAsync(username.Trim(), password))
+                login.IsEnabled = false;
+                try
                 {
-                    Window.Page = new AppShell();
-                    return;
+                    error = await Db.LoginAsync(username.Trim(), password)
+                        ? null
+                        : L("Wrong username or password.", "Sai tên đăng nhập hoặc mật khẩu.");
                 }
-                message = L("Wrong username or password.", "Sai tên đăng nhập hoặc mật khẩu.");
+                catch (Exception ex)
+                {
+                    error = Db.Describe(ex);
+                }
+                login.IsEnabled = true;
             }
-            catch (Exception ex)
+
+            if (error == null)
             {
-                message = Db.Describe(ex);
+                pass.Text = "";
+                await ((App)Application.Current!).ShowMainAsync();
+                return;
             }
-            error.Text = message;
-            errorBox.IsVisible = true;
-            login.IsEnabled = true;
+
+            await DisplayAlertAsync(L("Can't log in", "Không đăng nhập được"), error, "OK");
+            pass.Text = "";
+            (username.Trim().Length == 0 ? user : pass).Focus();
         }
 
         login.Clicked += async (s, e) => await LoginAsync();
@@ -72,14 +116,12 @@ public class LoginPage : ContentPage
             {
                 leaf, title, subtitle,
                 Theme.Field(L("Username", "Tên đăng nhập"), user),
-                Theme.Field(L("Password", "Mật khẩu"), pass),
-                errorBox, login, language
+                Theme.Field(L("Password", "Mật khẩu"), pass, eye),
+                login, language
             }
-        }, padding: new Thickness(32));
-        card.WidthRequest = 400;
-        card.HorizontalOptions = LayoutOptions.Center;
+        }, padding: new Thickness(28));
         card.VerticalOptions = LayoutOptions.Center;
 
-        Content = new ScrollView { Content = new Grid { Padding = new Thickness(24), Children = { card } } };
+        Content = new ScrollView { Content = new Grid { Padding = new Thickness(20), Children = { card } } };
     }
 }

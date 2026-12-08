@@ -1,4 +1,4 @@
-﻿using Microsoft.Maui.Controls.Shapes;
+using Microsoft.Maui.Controls.Shapes;
 using ShapePath = Microsoft.Maui.Controls.Shapes.Path;
 
 namespace StudyCafe_Ver1;
@@ -50,6 +50,8 @@ public static class Theme
         public const string Ticket = "M3,7 L21,7 L21,11 A2,2 0 0 0 21,15 L21,19 L3,19 L3,15 A2,2 0 0 0 3,11 Z M14,7 L14,19";
         public const string Users = "M16,21 L16,19 A4,4 0 0 0 12,15 L6,15 A4,4 0 0 0 2,19 L2,21 M9,3 A4,4 0 1 1 9,11 A4,4 0 1 1 9,3 Z M22,21 L22,19 A4,4 0 0 0 19,15.1 M16,3.1 A4,4 0 0 1 16,10.9";
         public const string CalendarX = "M5,4 L19,4 A2,2 0 0 1 21,6 L21,20 A2,2 0 0 1 19,22 L5,22 A2,2 0 0 1 3,20 L3,6 A2,2 0 0 1 5,4 Z M16,2 L16,6 M8,2 L8,6 M3,10 L21,10 M9.5,14.5 L14.5,19.5 M14.5,14.5 L9.5,19.5";
+        public const string Eye = "M2,12 C4.5,7 8,5 12,5 C16,5 19.5,7 22,12 C19.5,17 16,19 12,19 C8,19 4.5,17 2,12 Z M12,9 A3,3 0 1 1 12,15 A3,3 0 1 1 12,9 Z";
+        public const string EyeOff = "M2,12 C4.5,7 8,5 12,5 C16,5 19.5,7 22,12 C19.5,17 16,19 12,19 C8,19 4.5,17 2,12 Z M12,9 A3,3 0 1 1 12,15 A3,3 0 1 1 12,9 Z M3,3 L21,21";
         public const string Printer = "M6,9 L6,2 L18,2 L18,9 M6,18 L4,18 A2,2 0 0 1 2,16 L2,11 A2,2 0 0 1 4,9 L20,9 A2,2 0 0 1 22,11 L22,16 A2,2 0 0 1 20,18 L18,18 M6,14 L18,14 L18,22 L6,22 Z";
     }
 
@@ -88,18 +90,56 @@ public static class Theme
     };
 
     // ===== Ô NHẬP =====
-    /// Nhãn + ô nhập (Entry, Picker, DatePicker, TimePicker) cùng font và màu.
-    public static View Field(string label, View input)
+    /// Nhãn đứng trên ô nhập.
+    public static Label FieldLabel(string text) => new()
+    {
+        Text = text,
+        FontFamily = FontSemiBold,
+        FontSize = 12.5,
+        TextColor = Text
+    };
+
+    /// Nhãn + ô nhập nằm trong khung bo góc (Entry, Picker, DatePicker). Đang nhập thì viền đổi sang xanh đậm.
+    /// trailing: nút nhỏ nằm bên phải trong khung (ví dụ nút hiện mật khẩu).
+    /// Khung và gạch chân mặc định của Windows đã tắt trong Platforms/Windows/App.xaml.
+    public static View Field(string label, View input, View? trailing = null)
     {
         switch (input)
         {
-            case Entry e: e.FontFamily = FontRegular; e.TextColor = Text; e.FontSize = 14; break;
+            case Entry e: e.FontFamily = FontRegular; e.TextColor = Text; e.FontSize = 14; e.PlaceholderColor = PlaceholderIcon; break;
             case Picker p: p.FontFamily = FontRegular; p.TextColor = Text; p.FontSize = 14; break;
             case DatePicker d: d.FontFamily = FontRegular; d.TextColor = Text; d.FontSize = 14; break;
-            case TimePicker t: t.FontFamily = FontRegular; t.TextColor = Text; t.FontSize = 14; break;
         }
+        input.VerticalOptions = LayoutOptions.Center;
         SemanticProperties.SetDescription(input, label);
-        return new VerticalStackLayout { Spacing = 4, Children = { MutedLabel(label, 12), input } };
+
+        var inner = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
+        inner.Add(input, 0, 0);
+        if (trailing != null) inner.Add(trailing, 1, 0);
+
+        var box = new Border
+        {
+            BackgroundColor = Bg,
+            Stroke = new SolidColorBrush(BarLight),
+            StrokeThickness = 1.2,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(14) },
+            Padding = new Thickness(8, 2, 4, 2),
+            MinimumHeightRequest = 46,
+            Content = inner
+        };
+        input.Focused += (s, e) => box.Stroke = new SolidColorBrush(Accent);
+        input.Unfocused += (s, e) => box.Stroke = new SolidColorBrush(BarLight);
+
+        return new VerticalStackLayout { Spacing = 6, Children = { FieldLabel(label), box } };
+    }
+
+    /// Nút lựa chọn dạng viên thuốc (Hôm nay / Ngày mai, 1h / 2h...). active = đang chọn.
+    public static Button Chip(string text, bool active)
+    {
+        var b = BaseButton(text, 13, 40, 20, new Thickness(16, 0));
+        b.BackgroundColor = active ? Accent : Bg;
+        b.TextColor = active ? Colors.White : Text;
+        return b;
     }
 
     // ===== THẺ (CARD) =====

@@ -8,6 +8,8 @@ public abstract class AppPage : ContentPage
 {
     protected static string L(string en, string vi) => AppState.L(en, vi);
 
+    int renderVersion;
+
     protected AppPage()
     {
         Shell.SetNavBarIsVisible(this, false); // ẩn thanh tiêu đề mặc định
@@ -29,6 +31,13 @@ public abstract class AppPage : ContentPage
     /// Đọc lại database và vẽ lại trang. Gọi sau khi đổi ngôn ngữ hoặc thay đổi dữ liệu.
     public async Task ReloadAsync()
     {
+        int version = ++renderVersion;
+        if (AppState.StaffId == 0) // chưa đăng nhập: không đọc database, để trống phía sau form đăng nhập
+        {
+            Content = null;
+            return;
+        }
+
         var root = new VerticalStackLayout { Padding = new Thickness(32, 24), Spacing = 20 };
         root.Add(BuildHeader());
         try
@@ -42,6 +51,7 @@ public abstract class AppPage : ContentPage
             retry.Clicked += async (s, e) => await ReloadAsync();
             root.Add(Theme.CardBox(new VerticalStackLayout { Spacing = 12, Children = { Theme.BodyLabel(Db.Describe(ex)), retry } }, Theme.Warn));
         }
+        if (version != renderVersion) return; // đã có lần tải mới hơn
         Content = new ScrollView { Content = root };
     }
 
@@ -136,7 +146,7 @@ public abstract class AppPage : ContentPage
 
         var logout = Theme.LinkButton(L("Log out", "Đăng xuất"));
         logout.VerticalOptions = LayoutOptions.Center;
-        logout.Clicked += (s, e) => ((App)Application.Current!).Logout();
+        logout.Clicked += async (s, e) => await ((App)Application.Current!).LogoutAsync();
 
         var right = new HorizontalStackLayout
         {
