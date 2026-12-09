@@ -120,7 +120,7 @@ cd StudyCafe
 
 **Bước 2. Tạo cơ sở dữ liệu**
 
-Cách nhanh nhất: **bấm đúp file `TaoDatabase.bat`** ở thư mục gốc dự án. File này tự tạo database, bảng, thủ tục và dữ liệu mẫu, không cần cài SSMS hay sqlcmd. Nếu máy chưa cài hoặc chưa bật SQL Server Express, cửa sổ sẽ báo rõ cần làm gì. Database đã có thì file giữ nguyên dữ liệu cũ, nên bấm lại nhiều lần cũng không sao.
+Cách nhanh nhất: **bấm đúp file `TaoDatabase.bat`** ở thư mục gốc dự án. File này tự tìm `schema.sql` và `seed.sql` trong folder dự án rồi tạo database, bảng, thủ tục và dữ liệu mẫu, không cần cài SSMS hay sqlcmd. Chỉ một file duy nhất, nên có thể gửi riêng file này và bỏ vào bất kỳ đâu trong folder dự án. Nếu máy chưa cài hoặc chưa bật SQL Server Express, cửa sổ sẽ báo rõ cần làm gì. Database đã có thì file giữ nguyên dữ liệu cũ, nên bấm lại nhiều lần cũng không sao.
 
 Nếu muốn tự chạy script, chạy lần lượt hai file trong thư mục `StudyCafe_Ver1/Database`: `schema.sql` trước, `seed.sql` sau.
 
@@ -259,7 +259,6 @@ StudyCafe/
     ├── Database/
     │   ├── schema.sql             Tạo database, bảng, thủ tục
     │   ├── seed.sql               Dữ liệu mẫu và tài khoản dùng thử
-    │   ├── setup.ps1              Script mà TaoDatabase.bat gọi
     │   ├── test.sql               Kiểm tra quy tắc đặt chỗ và check-in
     │   └── run-tests.ps1          Chạy kiểm tra trên một database tạm
     ├── Platforms/                 Mã riêng cho từng nền tảng
