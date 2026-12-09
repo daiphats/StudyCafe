@@ -237,7 +237,7 @@ StudyCafe/
 ├── README.md
 ├── StudyCafe.slnx                 Solution, mở bằng Visual Studio
 ├── TaoDatabase.bat                Bấm đúp để tạo database trên máy mới
-├── image/                         Ảnh màn hình dùng trong README
+├── image_demo/                    Ảnh màn hình dùng trong README
 └── StudyCafe_Ver1/
     ├── App.xaml.cs                Khởi động app, form đăng nhập đè lên Dashboard, khóa cỡ cửa sổ
     ├── AppShell.xaml.cs           Khai báo các trang: Tổng quan, Đặt chỗ, Order
