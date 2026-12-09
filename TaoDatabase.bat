@@ -1,5 +1,5 @@
 @echo off
-rem Bam dup file nay de tao database StudyCafe tren may nay (can cai SQL Server Express truoc).
+rem Bam dup file nay de tao database StudyCafe tren may nay (can cai SQL Server truoc).
 rem File tu tim schema.sql va seed.sql trong folder du an, de o dau trong folder cung duoc.
 rem Phan PowerShell nam o cuoi file nay, sau dong danh dau o duoi.
 set "SC_BAT=%~f0"
@@ -12,7 +12,8 @@ exit /b
 # Tao database StudyCafe cho may moi: chay schema.sql roi seed.sql.
 # Khong can sqlcmd hay SSMS. Database da co thi khong xoa, khong ghi de.
 $ErrorActionPreference = 'Stop'
-$Server = if ($env:SC_SERVER) { $env:SC_SERVER } else { '.\SQLEXPRESS' }
+# Cac kieu cai SQL Server hay gap, thu theo thu tu giong app (Db.cs). Ten la thi dat SC_SERVER.
+$Servers = if ($env:SC_SERVER) { @($env:SC_SERVER) } else { @('.\SQLEXPRESS', 'localhost', '(localdb)\MSSQLLocalDB') }
 $Database = if ($env:SC_DATABASE) { $env:SC_DATABASE } else { 'StudyCafe' }   # doi ten chi de thu nghiem
 
 function Stop-WithHelp($text) {
@@ -55,22 +56,40 @@ function Invoke-SqlFile($connection, $name) {
     }
 }
 
-# 2. Ket noi SQL Server
-$connection = New-Object System.Data.SqlClient.SqlConnection "Server=$Server;Database=master;Integrated Security=true;Connect Timeout=10"
-try {
-    $connection.Open()
-} catch {
-    $service = Get-Service -Name 'MSSQL$SQLEXPRESS' -ErrorAction SilentlyContinue
-    if ($null -eq $service) {
-        Stop-WithHelp ("May nay chua cai SQL Server Express (ten SQLEXPRESS).`n" +
+# 2. Do SQL Server: uu tien may chu da co database, khong thi lay may chu dau tien vao duoc
+$connection = $null
+$errors = @()
+foreach ($candidate in $Servers) {
+    $try = New-Object System.Data.SqlClient.SqlConnection "Server=$candidate;Database=master;Integrated Security=true;Connect Timeout=10"
+    try { $try.Open() } catch { $errors += "    $candidate : " + $_.Exception.InnerException.Message; continue }
+    $check = $try.CreateCommand()
+    $check.CommandText = 'SELECT DB_ID(@name)'
+    [void]$check.Parameters.AddWithValue('@name', $Database)
+    $hasDatabase = -not ($check.ExecuteScalar() -is [DBNull])
+    if ($null -eq $connection -or $hasDatabase) {
+        if ($connection) { $connection.Close() }
+        $connection = $try
+        $Server = $candidate
+        if ($hasDatabase) { break }
+    } else {
+        $try.Close()
+    }
+}
+if ($null -eq $connection) {
+    $services = @(Get-Service -Name 'MSSQL*' -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'MSSQLFDLauncher' -and $_.Name -notlike 'MSSQLFDLauncher$*' })
+    if ($services.Count -eq 0) {
+        Stop-WithHelp ("May nay chua cai SQL Server.`n" +
             "  Tai ban Express mien phi tai https://www.microsoft.com/sql-server/sql-server-downloads,`n" +
             "  cai dat giu ten mac dinh SQLEXPRESS, roi bam dup lai file nay.")
     }
-    if ($service.Status -ne 'Running') {
-        Stop-WithHelp ("SQL Server Express da cai nhung chua chay.`n" +
-            "  Mo 'Services' (bam Windows, go services.msc), tim 'SQL Server (SQLEXPRESS)', bam Start, roi bam dup lai file nay.")
+    $stopped = @($services | Where-Object { $_.Status -ne 'Running' })
+    if ($stopped.Count -gt 0) {
+        Stop-WithHelp ("SQL Server da cai nhung chua chay: " + (($stopped | ForEach-Object { $_.DisplayName }) -join ', ') + ".`n" +
+            "  Mo 'Services' (bam Windows, go services.msc), bam chuot phai vao dong tren, chon Start, roi bam dup lai file nay.")
     }
-    Stop-WithHelp ("Khong ket noi duoc SQL Server $Server.`n  Chi tiet: " + $_.Exception.InnerException.Message)
+    Stop-WithHelp ("Khong ket noi duoc SQL Server nao. May co: " + (($services | ForEach-Object { $_.Name }) -join ', ') + ".`n" +
+        "  Neu ten khong phai SQLEXPRESS hay MSSQLSERVER, xem muc 'Loi thuong gap' trong README.`n" +
+        "  Chi tiet:`n" + ($errors -join "`n"))
 }
 Write-Host "  Da ket noi SQL Server $Server"
 

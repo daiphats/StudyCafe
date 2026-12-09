@@ -10,16 +10,38 @@ namespace StudyCafe_Ver1;
 /// </summary>
 public static class Db
 {
-    // shortcut: chuỗi kết nối cố định cho SQL Express trên máy này, đưa ra file cấu hình khi DB nằm máy khác
-    const string ConnectionString =
-        @"Server=.\SQLEXPRESS;Database=StudyCafe;Integrated Security=true;TrustServerCertificate=true;Connect Timeout=5";
+    // Các kiểu cài SQL Server hay gặp, thử theo thứ tự giống TaoDatabase.bat.
+    // shortcut: chỉ dò SQL Server trên máy này, đưa ra file cấu hình khi DB nằm máy khác hoặc instance tên lạ
+    static readonly string[] Servers = { @".\SQLEXPRESS", "localhost", @"(localdb)\MSSQLLocalDB" };
+    static string? connectionString; // nhớ máy chủ đầu tiên vào được database StudyCafe
 
     // ===== HÀM NỀN =====
     static async Task<SqlConnection> OpenAsync()
     {
-        var connection = new SqlConnection(ConnectionString);
-        await connection.OpenAsync();
-        return connection;
+        if (connectionString != null)
+        {
+            var known = new SqlConnection(connectionString);
+            await known.OpenAsync();
+            return known;
+        }
+        Exception? firstError = null;
+        foreach (var server in Servers)
+        {
+            var candidate = $"Server={server};Database=StudyCafe;Integrated Security=true;TrustServerCertificate=true;Connect Timeout=5";
+            var connection = new SqlConnection(candidate);
+            try
+            {
+                await connection.OpenAsync();
+                connectionString = candidate;
+                return connection;
+            }
+            catch (SqlException ex)
+            {
+                await connection.DisposeAsync();
+                firstError ??= ex; // lỗi của .\SQLEXPRESS là lỗi dễ hiểu nhất với người dùng
+            }
+        }
+        throw firstError!;
     }
 
     static SqlCommand Command(SqlConnection connection, string sql, (string Name, object? Value)[] args)

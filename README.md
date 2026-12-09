@@ -106,7 +106,7 @@ Giá món luôn lấy từ cơ sở dữ liệu tại thời điểm lưu. Nếu
 - Windows 10 (bản 1809 trở lên) hoặc Windows 11.
 - .NET SDK 11.
 - Visual Studio bản hỗ trợ .NET 11, có cài workload ".NET Multi-platform App UI development".
-- SQL Server Express với instance tên `SQLEXPRESS` (hoặc một bản SQL Server khác, xem bước 3 bên dưới).
+- SQL Server Express với instance tên `SQLEXPRESS` (bản Developer hoặc LocalDB cũng chạy được, xem bước 3 bên dưới).
 - SQL Server Management Studio (SSMS) hoặc công cụ dòng lệnh `sqlcmd` để chạy script tạo cơ sở dữ liệu.
 
 ## Cài đặt và chạy
@@ -136,15 +136,11 @@ sqlcmd -S .\SQLEXPRESS -E -C -f 65001 -i StudyCafe_Ver1\Database\seed.sql
 - `schema.sql` tạo database `StudyCafe`, các bảng và thủ tục. Nếu database đã tồn tại, script dừng lại và không thay đổi gì.
 - `seed.sql` thêm dữ liệu mẫu: 30 chỗ ngồi, 3 phòng, 8 món, 4 khách, 2 gói thành viên và 2 tài khoản. Script chỉ chạy khi database còn trống.
 
-**Bước 3. Kiểm tra chuỗi kết nối**
+**Bước 3. Tên SQL Server (thường không cần làm gì)**
 
-Chuỗi kết nối nằm trong `StudyCafe_Ver1/Db.cs`:
+Cả `TaoDatabase.bat` và ứng dụng tự dò SQL Server trên máy theo thứ tự: `.\SQLEXPRESS` (bản Express), `localhost` (bản Developer hoặc bản cài mặc định), `(localdb)\MSSQLLocalDB` (LocalDB đi kèm Visual Studio). Ứng dụng dùng máy chủ đầu tiên có database `StudyCafe`, đăng nhập bằng tài khoản Windows đang dùng. Danh sách này nằm trong `StudyCafe_Ver1/Db.cs`.
 
-```
-Server=.\SQLEXPRESS;Database=StudyCafe;Integrated Security=true;TrustServerCertificate=true
-```
-
-Ứng dụng đăng nhập SQL Server bằng tài khoản Windows đang dùng. Nếu SQL Server của bạn có tên khác (ví dụ `localhost` hoặc `.\MSSQLSERVER`), sửa phần `Server=` cho đúng.
+Nếu lúc cài bạn đặt tên instance khác (ví dụ `.\ABC`), thêm tên đó vào danh sách `Servers` trong `Db.cs`, rồi tạo database bằng lệnh `cmd /c "set SC_SERVER=.\ABC&& TaoDatabase.bat"`.
 
 **Bước 4. Chạy ứng dụng**
 
@@ -290,7 +286,7 @@ Nếu SQL Server không phải `.\SQLEXPRESS`, thêm tham số `-Server <tên m�
 
 | Hiện tượng | Cách xử lý |
 |---|---|
-| Đăng nhập báo lỗi cơ sở dữ liệu hoặc không kết nối được | Database nằm trong SQL Server của từng máy, không nằm trong folder dự án: máy mới phải cài SQL Server Express rồi bấm đúp `TaoDatabase.bat`. Nếu vẫn lỗi, kiểm tra dịch vụ `SQL Server (SQLEXPRESS)` đang chạy, database `StudyCafe` đã được tạo và chuỗi kết nối trong `Db.cs` đúng tên máy chủ. |
+| Đăng nhập báo lỗi cơ sở dữ liệu hoặc không kết nối được | Database nằm trong SQL Server của từng máy, không nằm trong folder dự án: máy mới phải cài SQL Server Express rồi bấm đúp `TaoDatabase.bat`. Nếu vẫn lỗi, đọc thông báo của `TaoDatabase.bat`: nó cho biết máy chưa cài SQL Server, dịch vụ chưa chạy, hay SQL Server có tên lạ (xem bước 3). |
 | Báo sai tên đăng nhập hoặc mật khẩu dù nhập đúng | Kiểm tra đã chạy `seed.sql`; tài khoản có `TrangThai = 1` trong bảng `NhanVien`. |
 | Build báo không chép được `StudyCafe_Ver1.exe` | Ứng dụng đang mở. Đóng hết cửa sổ Study Café rồi build lại. |
 | Một chỗ hiện "Đang dùng" mãi | Chưa có chức năng check-out. Khi thử nghiệm, tạo lại database theo hướng dẫn ở mục [Cơ sở dữ liệu](#cơ-sở-dữ-liệu). |
