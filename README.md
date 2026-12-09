@@ -39,7 +39,7 @@
 
 ### 1. Đăng nhập
 
-![Màn hình đăng nhập](image/login.png)
+![Màn hình đăng nhập](image_demo/login.png)
 
 - Mở ứng dụng sẽ thấy form đăng nhập. Cửa sổ lúc này nhỏ, nằm giữa màn hình và không kéo giãn hay phóng to được.
 - Nhập tên đăng nhập và mật khẩu (xem [Tài khoản dùng thử](#tài-khoản-dùng-thử)). Bấm biểu tượng con mắt để hiện hoặc ẩn mật khẩu.
@@ -49,7 +49,7 @@
 
 ### 2. Tổng quan
 
-![Trang tổng quan](image/tongquan.png)
+![Trang tổng quan](image_demo/tongquan.png)
 
 - Thanh trên cùng: menu các trang, đổi ngôn ngữ, thông báo, tên và ca của người đang đăng nhập, nút đăng xuất. Các mục Thực đơn, Thống kê, Nhân viên và ca chỉ chủ quán thấy.
 - Thao tác nhanh: Check-in, Order, Đặt chỗ trước, Đặt phòng nhóm, Hủy / đổi lịch. Các nút còn lại đang phát triển.
@@ -60,7 +60,7 @@
 
 ### 3. Đặt chỗ
 
-![Trang đặt chỗ](image/datcho.png)
+![Trang đặt chỗ](image_demo/datcho.png)
 
 Khung bên trái để tạo lịch mới:
 
@@ -79,7 +79,7 @@ Khung bên phải là lịch đặt theo ngày, gom theo giờ bắt đầu. V�
 
 ### 4. Gọi món (Order)
 
-![Trang gọi món](image/order.png)
+![Trang gọi món](image_demo/order.png)
 
 1. Cột trái là các chỗ đang có khách. Chỉ chỗ đã check-in mới gọi món được; nếu chưa có khách nào, hãy check-in ở trang Tổng quan trước.
 2. Cột giữa là thực đơn theo loại. Bấm "Thêm" để đưa món vào giỏ.
