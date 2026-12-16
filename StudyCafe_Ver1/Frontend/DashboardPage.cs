@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Microsoft.Maui.Controls.Shapes;
 
 namespace StudyCafe_Ver1;
@@ -25,6 +25,7 @@ public class DashboardPage : AppPage
     {
         Title = L("Dashboard", "Tổng quan");
 
+        await Db.ExpireNoShowsAsync(); // UPD1.1 P1: lịch quá giờ giữ chỗ → không đến, trả chỗ
         spots = await Db.SpotsAsync();
         var sessions = await Db.SessionsAsync();
         var reminders = await Db.RemindersAsync();
@@ -278,9 +279,18 @@ public class DashboardPage : AppPage
         var actionBtn = Theme.SmallButton(actionLabel, primary: false);
         actionBtn.Clicked += async (s, e) =>
         {
-            if (room.Status == SeatStatus.InUse) await OpenOrder(room.Id);
-            else if (room.Status == SeatStatus.Reserved) await ConfirmCheckInAsync(room.Next!.Id, $"{room.Name} · {next}");
-            else await OpenBooking(rooms: true, room.Id);
+            if (room.Status == SeatStatus.InUse)
+            {
+                await OpenOrder(room.Id);
+            }
+            else if (room.Status == SeatStatus.Reserved && room.Next != null)
+            {
+                await ConfirmCheckInAsync(room.Next.Id, $"{room.Name} · {next}");
+            }
+            else
+            {
+                await OpenBooking(rooms: true, room.Id);
+            }
         };
 
         return Theme.CardBox(new VerticalStackLayout
@@ -342,8 +352,7 @@ public class DashboardPage : AppPage
             orderMore.BackgroundColor = Theme.Bg;
             orderMore.Clicked += async (s, e) => await OpenOrder(session.SpotId);
             var checkOut = Theme.SmallButton("Check-out", primary: true);
-            // TODO [Check-out từ bảng]: mở Check-out & Pay với phiên này chọn sẵn.
-            checkOut.Clicked += async (s, e) => await NotReady($"{session.SpotName} · Check-out");
+            checkOut.Clicked += async (s, e) => await OpenCheckout(session.Id, null);
             r.Add(new HorizontalStackLayout { Spacing = 6, Children = { orderMore, checkOut } }, 5, 0);
 
             table.Add(r);
@@ -510,6 +519,9 @@ public class DashboardPage : AppPage
     // =====================================================================
     Task OpenCheckIn(int? spotId) => Navigation.PushModalAsync(new CheckInPage(spots, spotId, ReloadAsync));
 
+    /// UPD1.1: hộp Check-out & thanh toán. sessionId hoặc spotId chọn sẵn phiên (để null = chọn trong hộp).
+    Task OpenCheckout(int? sessionId, int? spotId) => Navigation.PushModalAsync(new CheckoutPage(sessionId, spotId, ReloadAsync));
+
     static Task OpenBooking(bool rooms, int? spotId)
     {
         BookingsPage.Preselect = (rooms, spotId);
@@ -531,13 +543,7 @@ public class DashboardPage : AppPage
             case "bookseat": await OpenBooking(rooms: false, null); break;
             case "bookroom": await OpenBooking(rooms: true, null); break;
             case "reschedule": await OnNavigate("bookings", label); break;
-
-            // TODO [Check-out & Pay]:
-            //  1. Chọn phiên đang mở (PhienSuDung.TrangThai = 'DangDung').
-            //  2. Tính tiền chỗ: số giờ × giá (theo quy tắc làm tròn nhóm chọn), hoặc trừ vào gói DangKyGoi.
-            //  3. TongTien = TienCho + TienMon - GiamGia. Hiện hóa đơn tạm tính.
-            //  4. Chọn hình thức thanh toán → sp_ChotHoaDon (transaction: chốt HoaDon 'DaTT', trừ giờ gói, đóng phiên 'DaDong').
-            //  5. In bill cửa hàng + bill khách hàng → ReloadAsync().
+            case "checkout": await OpenCheckout(null, null); break;
             // TODO [Sell Membership]: chọn khách + gói (GoiThanhVien) → tạo DangKyGoi (NgayBD, NgayHetHan, GioConLai).
             // TODO [New Customer]: form họ tên + số điện thoại → thêm KhachHang (kiểm tra trùng số điện thoại).
             default: await NotReady(label); break;
@@ -555,13 +561,15 @@ public class DashboardPage : AppPage
 
         if (seat.Status == SeatStatus.InUse)
         {
-            var choice = await DisplayActionSheetAsync($"{title} · {CustomerText(seat.Occupant)}", close, null, order, book);
+            var checkOut = "Check-out";
+            var choice = await DisplayActionSheetAsync($"{title} · {CustomerText(seat.Occupant)}", close, null, order, checkOut, book);
             if (choice == order) await OpenOrder(seat.Id);
+            else if (choice == checkOut) await OpenCheckout(null, seat.Id);
             else if (choice == book) await OpenBooking(rooms: false, seat.Id);
         }
-        else if (seat.Status == SeatStatus.Reserved)
+        else if (seat.Status == SeatStatus.Reserved && seat.Next != null)
         {
-            var booking = seat.Next!;
+            var booking = seat.Next;
             var what = $"{seat.Name} · {booking.Customer} · {TimeRange(booking)}";
             var choice = await DisplayActionSheetAsync(what, close, null, checkIn, cancel);
             if (choice == checkIn) await ConfirmCheckInAsync(booking.Id, what);
@@ -580,6 +588,7 @@ public class DashboardPage : AppPage
         var what = L(item.TextEn, item.TextVi);
         if (item.ActionKey == "cancelbooking") await ConfirmCancelAsync(item.BookingId, what);
         else if (item.ActionKey == "checkin") await ConfirmCheckInAsync(item.BookingId, what);
+        else if (item.ActionKey == "checkoutspot") await OpenCheckout(null, item.SpotId);
         // TODO [Bán gói / Xem gói từ nhắc nhở]: mở Sell Membership hoặc chi tiết DangKyGoi của khách.
         else await NotReady(label);
     }

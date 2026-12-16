@@ -129,20 +129,38 @@ public class CustomerInput
         string value = Phone;
         bool valid = value.Length >= 8 && value.All(char.IsDigit);
         string? found = null;
+        bool lookupFailed = false;
         if (valid)
         {
-            try { found = await Db.FindCustomerAsync(value); }
-            catch { } // không tra được thì coi như khách mới; lỗi thật sẽ báo khi bấm lưu
+            try
+            {
+                found = await Db.FindCustomerAsync(value);
+            }
+            catch
+            {
+                // Đánh dấu không tra được CSDL để báo nhẹ cho nhân viên thay vì âm thầm bỏ qua
+                lookupFailed = true;
+            }
         }
         if (current != version) return; // người dùng đã gõ tiếp
 
         status.TextColor = Theme.MutedColor;
         nameField.IsVisible = false;
         if (value.Length == 0)
+        {
             status.Text = optional ? L("Leave empty for a walk-in customer.", "Để trống nếu là khách vãng lai.")
                                    : L("Type the phone number to find the customer.", "Nhập SĐT để tìm khách.");
+        }
         else if (!valid)
+        {
             status.Text = L("At least 8 digits, numbers only.", "Ít nhất 8 chữ số, chỉ gồm số.");
+        }
+        else if (lookupFailed)
+        {
+            status.Text = L("Can't check customer right now. Enter a name if new.", "Tạm thời chưa tra được khách. Nhập họ tên nếu là khách mới.");
+            status.TextColor = Theme.OwnerText;
+            nameField.IsVisible = true;
+        }
         else if (found != null)
         {
             status.Text = L($"Returning customer: {found}", $"Khách cũ: {found}");

@@ -1,0 +1,439 @@
+using System.Text;
+
+namespace StudyCafe_Ver1;
+
+/// <summary>
+/// CHECK-OUT & THANH TOÁN (UPD1.1). Mở dạng hộp (modal) từ Dashboard: nút "Check-out & Pay", nút "Check-out" ở bảng
+/// Phiên đang mở, hoặc bấm vào chỗ đang có khách.
+///
+/// Luồng: chọn phiên → xem hóa đơn tạm tính (SQL Server tính, xem sp_xemhoadon) → chọn hình thức thanh toán
+///        → bấm Thanh toán (sp_chothoadon: chốt hóa đơn, trừ giờ gói, đóng phiên, trả chỗ trong một transaction)
+///        → hiện phiếu thanh toán, có thể lưu ra file .txt để in.
+/// Quy tắc tính giờ nằm ở Database/lenhcosodulieu.sql (fn_sophuttinhtien) và Models.cs (Billing).
+/// </summary>
+public class CheckoutPage : ContentPage
+{
+    static string L(string en, string vi) => AppState.L(en, vi);
+
+    // Hình thức thanh toán: mã lưu trong database (HoaDon.HinhThucTT) + chữ hiện ra
+    static readonly (string Code, string En, string Vi)[] Methods =
+    [
+        ("TienMat", "Cash", "Tiền mặt"),
+        ("ChuyenKhoan", "Bank transfer", "Chuyển khoản"),
+        ("The", "Card", "Thẻ"),
+    ];
+
+    readonly Func<Task> onDone;
+    readonly ContentView body = new();
+    int? sessionId;
+    int? preselectSpot;
+    List<Session> sessions = [];
+    CheckoutPreview? preview;
+    List<BillLine> lines = [];
+    string method = "TienMat";
+    string discountText = "";
+    string cashText = "";
+    string? receipt;              // có giá trị = đã thanh toán xong, đang xem phiếu
+    int paidBillId;
+    bool busy;
+
+    /// sessionId hoặc spotId: phiên được chọn sẵn (có thể để null cả hai).
+    public CheckoutPage(int? sessionId, int? spotId, Func<Task> onDone)
+    {
+        this.sessionId = sessionId;
+        preselectSpot = spotId;
+        this.onDone = onDone;
+        BackgroundColor = Theme.Bg;
+        body.Content = Card(Theme.MutedLabel(L("Loading...", "Đang tải...")));
+        Content = new ScrollView { Content = new Grid { Padding = new Thickness(24), Children = { body } } };
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        if (receipt == null) await LoadAsync();
+    }
+
+    // =====================================================================
+    // ĐỌC DỮ LIỆU
+    // =====================================================================
+    async Task LoadAsync()
+    {
+        try
+        {
+            sessions = await Db.SessionsAsync();
+            if (preselectSpot is { } spot)
+            {
+                sessionId = sessions.FirstOrDefault(s => s.SpotId == spot)?.Id ?? sessionId;
+                preselectSpot = null;
+            }
+            if (!sessions.Any(s => s.Id == sessionId)) sessionId = sessions.FirstOrDefault()?.Id;
+
+            preview = null;
+            lines = [];
+            if (sessionId is { } id)
+            {
+                preview = await Db.CheckoutPreviewAsync(id);
+                lines = await Db.BillAsync(id);
+            }
+            Render();
+        }
+        catch (Exception ex)
+        {
+            var retry = Theme.PrimaryButton(L("Try again", "Thử lại"));
+            retry.Clicked += async (s, e) => await LoadAsync();
+            body.Content = Card(new VerticalStackLayout
+            {
+                Spacing = 14,
+                Children = { Header(), Theme.BodyLabel(Db.Describe(ex)), new HorizontalStackLayout { Spacing = 10, Children = { retry, CloseButton() } } }
+            });
+        }
+    }
+
+    // =====================================================================
+    // GIAO DIỆN
+    // =====================================================================
+    void Render()
+    {
+        var root = new VerticalStackLayout { Spacing = 18, Children = { Header(), SessionPicker() } };
+
+        if (preview == null)
+            root.Add(Theme.MutedLabel(L("No customer is checked in right now.", "Hiện chưa có khách nào đang ngồi.")));
+        else
+        {
+            var columns = new Grid
+            {
+                ColumnSpacing = 20,
+                ColumnDefinitions = { new ColumnDefinition(new GridLength(1.2, GridUnitType.Star)), new ColumnDefinition(GridLength.Star) }
+            };
+            columns.Add(BillCard(preview), 0, 0);
+            columns.Add(PaymentCard(preview), 1, 0);
+            root.Add(columns);
+        }
+        body.Content = Card(root);
+    }
+
+    View Header()
+    {
+        var grid = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
+        grid.Add(Theme.HeadingLabel(L("Check-out & Pay", "Check-out & thanh toán")), 0, 0);
+        grid.Add(CloseButton(), 1, 0);
+        return grid;
+    }
+
+    Button CloseButton()
+    {
+        var close = Theme.OutlineButton(receipt == null ? L("Close", "Đóng") : L("Done", "Xong"));
+        close.Clicked += async (s, e) => await CloseAsync();
+        return close;
+    }
+
+    async Task CloseAsync()
+    {
+        if (busy) return;
+        await Navigation.PopModalAsync();
+        await onDone(); // Dashboard tải lại để chỗ vừa thanh toán chuyển sang Trống
+    }
+
+    View SessionPicker()
+    {
+        var flex = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap };
+        foreach (var session in sessions)
+        {
+            var chip = Theme.Chip($"{session.SpotName} · {CustomerText(session.Customer)}", session.Id == sessionId);
+            chip.Margin = new Thickness(0, 0, 8, 8);
+            chip.Clicked += async (s, e) =>
+            {
+                if (busy || session.Id == sessionId) return;
+                sessionId = session.Id;
+                discountText = cashText = "";
+                await LoadAsync();
+            };
+            flex.Add(chip);
+        }
+        return new VerticalStackLayout { Spacing = 8, Children = { Theme.FieldLabel(L("Open sessions", "Chỗ đang có khách")), flex } };
+    }
+
+    View BillCard(CheckoutPreview p)
+    {
+        var list = new VerticalStackLayout { Spacing = 8 };
+        list.Add(Theme.HeadingLabel($"{p.SpotName} · {CustomerText(p.Customer)}"));
+        list.Add(Row(L("Checked in", "Giờ vào"), p.CheckIn.ToString("HH:mm dd/MM")));
+        list.Add(Row(L("Check-out (now)", "Giờ ra (bây giờ)"), p.Now.ToString("HH:mm dd/MM")));
+        list.Add(Row(L("Time stayed", "Thời gian ngồi"), AppState.Duration(TimeSpan.FromMinutes(p.MinutesStayed))));
+        list.Add(Row(L("Time charged", "Thời gian tính tiền"),
+                     $"{AppState.Duration(TimeSpan.FromMinutes(p.MinutesCharged))} × {AppState.Money(p.PricePerHour)}{L("/h", "/giờ")}"));
+
+        if (p.PlanId != null)
+        {
+            var plan = p.PlanHoursLeft == null
+                ? L($"{p.PlanName}: day pass, seat is free", $"{p.PlanName}: gói theo ngày, miễn tiền chỗ")
+                : L($"{p.PlanName}: uses {p.PlanHoursUsed:0.#}h of {p.PlanHoursLeft:0.#}h left",
+                    $"{p.PlanName}: trừ {p.PlanHoursUsed:0.#} giờ / còn {p.PlanHoursLeft:0.#} giờ");
+            var badge = Theme.Badge(L("Member", "Thành viên"), Theme.Soft, Theme.Text);
+            list.Add(new HorizontalStackLayout { Spacing = 8, Children = { badge, Theme.MutedLabel(plan, 12.5) } });
+        }
+        list.Add(Row(L("Seat fee", "Tiền chỗ"), AppState.Money(p.SeatFee), bold: true));
+
+        list.Add(Divider());
+        list.Add(Theme.FieldLabel(L("Items", "Món đã gọi")));
+        foreach (var item in lines)
+        {
+            var title = $"{item.Quantity} × {item.Name}" + (item.Note == null ? "" : $" ({item.Note})");
+            list.Add(Row(title, AppState.Money(item.Price * item.Quantity)));
+        }
+        if (lines.Count == 0) list.Add(Theme.MutedLabel(L("No items ordered.", "Không gọi món nào."), 12.5));
+        list.Add(Row(L("Items total", "Tiền món"), AppState.Money(p.ItemsTotal), bold: true));
+
+        var recalc = Theme.LinkButton(L("Recalculate time", "Tính lại giờ"));
+        recalc.HorizontalOptions = LayoutOptions.Start;
+        recalc.Clicked += async (s, e) => { if (!busy) await LoadAsync(); };
+        list.Add(Divider());
+        list.Add(Theme.MutedLabel(L("Up to 30 minutes counts as 30 minutes; after that, time is rounded up every 30 minutes with 5 minutes of grace.",
+                                    "Ngồi tới 30 phút tính 30 phút; sau đó làm tròn lên mỗi 30 phút, mỗi mốc cho 5 phút ân hạn."), 12));
+        list.Add(recalc);
+
+        return Theme.CardBox(list, Theme.Bg, radius: 20, padding: new Thickness(18));
+    }
+
+    View PaymentCard(CheckoutPreview p)
+    {
+        var list = new VerticalStackLayout { Spacing = 12 };
+        var dueLabel = new Label { FontFamily = Theme.FontBold, FontSize = 26, TextColor = Theme.Text };
+        var changeLabel = Theme.MutedLabel("", 13);
+        var pay = Theme.PrimaryButton("");
+
+        // Tính lại số phải trả, tiền thối mỗi khi gõ giảm giá / tiền khách đưa
+        void Update()
+        {
+            decimal? discount = AppState.IsOwner ? ParseMoney(discountText, emptyIsZero: true) : 0;
+            bool discountOk = discount is { } d && d >= 0 && d <= p.Total;
+            decimal due = p.Total - (discountOk ? discount!.Value : 0);
+            dueLabel.Text = AppState.Money(due);
+            changeLabel.Text = "";
+
+            bool cashOk = true;
+            if (method == "TienMat")
+            {
+                var given = ParseMoney(cashText, emptyIsZero: false);
+                if (given == null) changeLabel.Text = L("Type the cash received to see the change.", "Nhập tiền khách đưa để xem tiền thối.");
+                else if (given < due) { changeLabel.Text = L($"Short by {AppState.Money(due - given.Value)}", $"Còn thiếu {AppState.Money(due - given.Value)}"); cashOk = false; }
+                else changeLabel.Text = L($"Change: {AppState.Money(given.Value - due)}", $"Tiền thối: {AppState.Money(given.Value - due)}");
+            }
+            if (!discountOk) changeLabel.Text = L("The discount is not valid.", "Số tiền giảm giá không hợp lệ.");
+
+            changeLabel.IsVisible = !string.IsNullOrEmpty(changeLabel.Text);
+            pay.Text = $"{L("Pay", "Thanh toán")} · {AppState.Money(due)}";
+            pay.IsEnabled = !busy && discountOk && cashOk;
+        }
+
+        list.Add(Theme.FieldLabel(L("Amount due", "Khách cần trả")));
+        list.Add(dueLabel);
+        list.Add(Row(L("Subtotal", "Tạm tính"), AppState.Money(p.Total)));
+
+        // Giảm giá: chỉ chủ quán được nhập, tránh nhân viên tự giảm
+        if (AppState.IsOwner)
+        {
+            var discountEntry = new Entry { Text = discountText, Keyboard = Keyboard.Numeric, Placeholder = "0", MaxLength = 12 };
+            discountEntry.TextChanged += (s, e) => { discountText = e.NewTextValue ?? ""; Update(); };
+            list.Add(Theme.Field(L("Discount (VND, owner only)", "Giảm giá (đồng, chỉ chủ quán)"), discountEntry));
+        }
+
+        // Hình thức thanh toán
+        var methodBox = new ContentView();
+        var cashBox = new ContentView();
+        void ShowMethods()
+        {
+            var row = new HorizontalStackLayout { Spacing = 6 };
+            foreach (var (code, en, vi) in Methods)
+            {
+                var chip = Theme.Chip(L(en, vi), code == method);
+                chip.Clicked += (s, e) => { method = code; ShowMethods(); };
+                row.Add(chip);
+            }
+            methodBox.Content = row;
+
+            if (method == "TienMat")
+            {
+                var cash = new Entry { Text = cashText, Keyboard = Keyboard.Numeric, Placeholder = "0", MaxLength = 12 };
+                cash.TextChanged += (s, e) => { cashText = e.NewTextValue ?? ""; Update(); };
+                cashBox.Content = Theme.Field(L("Cash received (VND)", "Tiền khách đưa (đồng)"), cash);
+            }
+            else cashBox.Content = null;
+            Update();
+        }
+        list.Add(Theme.FieldLabel(L("Payment method", "Hình thức thanh toán")));
+        list.Add(methodBox);
+        list.Add(cashBox);
+        list.Add(changeLabel);
+
+        pay.Clicked += async (s, e) => await PayAsync(p);
+        list.Add(pay);
+        ShowMethods();
+
+        return Theme.CardBox(list, Theme.Soft, radius: 20, padding: new Thickness(18));
+    }
+
+    // =====================================================================
+    // THANH TOÁN
+    // =====================================================================
+    async Task PayAsync(CheckoutPreview p)
+    {
+        if (busy) return;
+        decimal discount = AppState.IsOwner ? ParseMoney(discountText, emptyIsZero: true) ?? -1 : 0;
+        if (discount < 0 || discount > p.Total) return;
+        decimal due = p.Total - discount;
+        string methodText = MethodText(method);
+
+        if (!await Dialogs.ConfirmAsync(this, L("Confirm payment", "Xác nhận thanh toán"),
+                $"{p.SpotName} · {CustomerText(p.Customer)}\n{methodText}: {AppState.Money(due)}",
+                L("Pay", "Thanh toán"), L("Back", "Quay lại")))
+            return;
+
+        busy = true;
+        try
+        {
+            var (billId, paidAt) = await Db.PayAsync(p.SessionId, method, discount, due);
+            paidBillId = billId;
+            receipt = BuildReceipt(p, lines, discount, due, methodText, method == "TienMat" ? ParseMoney(cashText, false) : null, billId, paidAt);
+            ShowReceipt();
+        }
+        catch (Exception ex)
+        {
+            await Dialogs.AlertAsync(this, L("Not paid", "Chưa thanh toán được"), Db.Describe(ex));
+            busy = false;
+            await LoadAsync(); // số tiền có thể đã đổi: tải lại để nhân viên xem số mới
+            return;
+        }
+        busy = false;
+    }
+
+    void ShowReceipt()
+    {
+        var text = new Label { Text = receipt, FontFamily = "Consolas", FontSize = 13, TextColor = Theme.Text };
+        var paper = Theme.CardBox(text, Colors.White, radius: 12, padding: new Thickness(20));
+        paper.HorizontalOptions = LayoutOptions.Center;
+
+        var save = Theme.PrimaryButton(L("Save receipt (.txt)", "Lưu hóa đơn (.txt)"));
+        save.Clicked += async (s, e) => await SaveReceiptAsync();
+        var done = Theme.OutlineButton(L("Done", "Xong"));
+        done.Clicked += async (s, e) => await CloseAsync();
+
+        var title = Theme.HeadingLabel(L("Payment complete", "Thanh toán thành công"));
+        body.Content = Card(new VerticalStackLayout
+        {
+            Spacing = 18,
+            Children =
+            {
+                new HorizontalStackLayout { Spacing = 10, Children = { Theme.Icon(Theme.Icons.CheckOut, Theme.Accent, 26), title } },
+                Theme.MutedLabel(L("The seat is free again. Save the receipt to print it from Notepad.",
+                                   "Chỗ đã được trả lại. Lưu hóa đơn rồi mở bằng Notepad để in.")),
+                paper,
+                new HorizontalStackLayout { Spacing = 10, Children = { save, done } }
+            }
+        });
+    }
+
+    async Task SaveReceiptAsync()
+    {
+        try
+        {
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "StudyCafe", "HoaDon");
+            Directory.CreateDirectory(folder);
+            var file = Path.Combine(folder, $"HD{paidBillId:000000}_{DateTime.Now:yyyyMMdd_HHmm}.txt");
+            await File.WriteAllTextAsync(file, receipt, Encoding.UTF8);
+            await Dialogs.AlertAsync(this, L("Saved", "Đã lưu"), file);
+        }
+        catch (Exception ex)
+        {
+            await Dialogs.AlertAsync(this, L("Not saved", "Chưa lưu được"), ex.Message);
+        }
+    }
+
+    /// Phiếu thanh toán dạng chữ, rộng 42 ký tự (vừa giấy in nhiệt 80 mm).
+    static string BuildReceipt(CheckoutPreview p, List<BillLine> lines, decimal discount, decimal due,
+                               string methodText, decimal? cash, int billId, DateTime paidAt)
+    {
+        const int W = 42;
+        var sb = new StringBuilder();
+        string Center(string t) => t.Length >= W ? t : new string(' ', (W - t.Length) / 2) + t;
+        void Line(string left, string right)
+        {
+            if (left.Length + right.Length + 1 > W) { sb.AppendLine(left); sb.AppendLine(right.PadLeft(W)); }
+            else sb.AppendLine(left + right.PadLeft(W - left.Length));
+        }
+        var rule = new string('-', W);
+
+        sb.AppendLine(Center("STUDY CAFÉ"));
+        sb.AppendLine(Center(L($"RECEIPT #{billId}", $"HÓA ĐƠN #{billId}")));
+        sb.AppendLine(rule);
+        Line(L("Date", "Ngày"), paidAt.ToString("dd/MM/yyyy HH:mm"));
+        Line(L("Cashier", "Thu ngân"), AppState.StaffName);
+        Line(L("Seat", "Chỗ"), p.SpotName);
+        Line(L("Customer", "Khách"), CustomerText(p.Customer));
+        Line(L("Time", "Thời gian"), $"{p.CheckIn:HH:mm} - {paidAt:HH:mm}");
+        sb.AppendLine(rule);
+        Line($"{L("Seat", "Tiền chỗ")} ({AppState.Duration(TimeSpan.FromMinutes(p.MinutesCharged))})", AppState.Money(p.SeatFee));
+        if (p.PlanId != null)
+            sb.AppendLine(p.PlanHoursLeft == null
+                ? L($"  {p.PlanName}: day pass", $"  {p.PlanName}: gói ngày")
+                : L($"  {p.PlanName}: -{p.PlanHoursUsed:0.#}h", $"  {p.PlanName}: trừ {p.PlanHoursUsed:0.#} giờ"));
+        foreach (var item in lines)
+            Line($"{item.Quantity} x {item.Name}", AppState.Money(item.Price * item.Quantity));
+        sb.AppendLine(rule);
+        Line(L("Subtotal", "Tạm tính"), AppState.Money(p.Total));
+        if (discount > 0) Line(L("Discount", "Giảm giá"), "-" + AppState.Money(discount));
+        Line(L("TOTAL", "TỔNG CỘNG"), AppState.Money(due));
+        Line(L("Paid by", "Hình thức"), methodText);
+        if (cash is { } c && c >= due)
+        {
+            Line(L("Cash", "Khách đưa"), AppState.Money(c));
+            Line(L("Change", "Tiền thối"), AppState.Money(c - due));
+        }
+        sb.AppendLine(rule);
+        sb.AppendLine(Center(L("Thank you, see you again!", "Cảm ơn quý khách, hẹn gặp lại!")));
+        return sb.ToString();
+    }
+
+    // =====================================================================
+    // HÀM PHỤ
+    // =====================================================================
+    static Border Card(View content)
+    {
+        var card = Theme.CardBox(content, padding: new Thickness(28));
+        card.WidthRequest = 900;
+        card.HorizontalOptions = LayoutOptions.Center;
+        card.VerticalOptions = LayoutOptions.Center;
+        return card;
+    }
+
+    static View Row(string left, string right, bool bold = false)
+    {
+        var grid = new Grid { ColumnSpacing = 10, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
+        var l = Theme.BodyLabel(left, 13.5);
+        var r = Theme.BodyLabel(right, 13.5);
+        if (bold) l.FontFamily = r.FontFamily = Theme.FontSemiBold;
+        grid.Add(l, 0, 0);
+        grid.Add(r, 1, 0);
+        return grid;
+    }
+
+    static BoxView Divider() => new() { HeightRequest = 1, Color = Theme.Divider };
+
+    static string CustomerText(string? name) => name ?? L("Walk-in", "Khách vãng lai");
+
+    static string MethodText(string code)
+    {
+        var m = Methods.First(x => x.Code == code);
+        return L(m.En, m.Vi);
+    }
+
+    /// "50.000", "50000", "50,000" → 50000. Không phải số: null (trống thì 0 nếu emptyIsZero).
+    static decimal? ParseMoney(string text, bool emptyIsZero)
+    {
+        var digits = new string((text ?? "").Where(char.IsDigit).ToArray());
+        if (digits.Length == 0) return emptyIsZero && string.IsNullOrWhiteSpace(text) ? 0 : null;
+        if (digits.Length > 12) return null;
+        return decimal.Parse(digits);
+    }
+}

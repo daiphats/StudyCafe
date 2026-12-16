@@ -72,8 +72,54 @@ public abstract class AppPage : ContentPage
     // Dùng chung cho Dashboard và trang Đặt chỗ
     protected async Task ConfirmCheckInAsync(int bookingId, string what)
     {
-        if (await DisplayAlertAsync("Check-in", what, "Check-in", L("Back", "Quay lại")))
-            await TryAsync(() => Db.CheckInBookingAsync(bookingId));
+        if (!await DisplayAlertAsync("Check-in", what, "Check-in", L("Back", "Quay lại"))) return;
+        try
+        {
+            await Db.CheckInBookingAsync(bookingId);
+        }
+        catch (Exception ex)
+        {
+            // Kiểm tra qua Lớp 2 (Db.cs) để Lớp Giao diện không phụ thuộc trực tiếp vào SqlException
+            if (Db.IsSeatOccupiedError(ex))
+            {
+                // UPD1.1 P2: chỗ đã đặt vẫn còn người ngồi → cho chuyển khách đặt sang chỗ trống khác cùng loại
+                await CheckInElsewhereAsync(bookingId);
+            }
+            else
+            {
+                await DisplayAlertAsync(L("Not done", "Chưa thực hiện được"), Db.Describe(ex), "OK");
+            }
+        }
+        await ReloadAsync();
+    }
+
+    async Task CheckInElsewhereAsync(int bookingId)
+    {
+        try
+        {
+            var booking = await Db.BookingAsync(bookingId);
+            if (booking == null) return;
+            var free = await Db.FreeSpotsAsync(booking.IsRoom, DateTime.Now, booking.End, booking.People, booking.Id);
+            if (free.Count == 0)
+            {
+                await DisplayAlertAsync("Check-in",
+                    L($"{booking.SpotName} is still occupied and no other {(booking.IsRoom ? "room" : "seat")} is free until {booking.End:HH:mm}.",
+                      $"{booking.SpotName} vẫn còn người ngồi và không còn {(booking.IsRoom ? "phòng" : "chỗ")} trống nào tới {booking.End:HH:mm}."),
+                    "OK");
+                return;
+            }
+            var names = free.Select(f => booking.IsRoom ? $"{f.Name} · {f.Capacity} {L("people", "người")}" : f.Name).ToArray();
+            var choice = await DisplayActionSheetAsync(
+                L($"{booking.SpotName} is still occupied. Move {booking.Customer} to:", $"{booking.SpotName} vẫn còn người ngồi. Chuyển {booking.Customer} sang:"),
+                L("Back", "Quay lại"), null, names);
+            int index = Array.IndexOf(names, choice);
+            if (index < 0) return;
+            await Db.CheckInBookingAsync(bookingId, free[index].Id);
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlertAsync(L("Not done", "Chưa thực hiện được"), Db.Describe(ex), "OK");
+        }
     }
 
     protected async Task ConfirmCancelAsync(int bookingId, string what)

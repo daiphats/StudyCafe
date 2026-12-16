@@ -107,6 +107,11 @@ try {
     }
     Invoke-SqlFile $connection 'seed.sql'
     Write-Host '  Da kiem tra du lieu mau va tai khoan dung thu'
+    # Ban cap nhat UPD1.1 (Check-out & thanh toan): chay lai bao nhieu lan cung duoc
+    if (Test-Path (Join-Path $schema.DirectoryName 'lenhcosodulieu.sql')) {
+        Invoke-SqlFile $connection 'lenhcosodulieu.sql'
+        Write-Host '  Da cap nhat thu tuc Check-out & thanh toan (UPD1.1)'
+    }
 } catch {
     Stop-WithHelp ('Chay script bi loi: ' + $_.Exception.InnerException.Message)
 } finally {
