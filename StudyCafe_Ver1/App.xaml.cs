@@ -10,6 +10,7 @@ public partial class App : Application
     AppShell shell = null!;
     LoginPage login = null!;
     Window? window;
+    bool closeHooked;
 
     public App()
     {
@@ -23,7 +24,11 @@ public partial class App : Application
         login = new LoginPage();
         window = new Window(shell) { Title = "Study Café" };
         SetWindowMode(loggedIn: false);
-        window.Created += (s, e) => SetWindowMode(loggedIn: false); // khóa cỡ cần cửa sổ Windows đã được tạo
+        window.Created += (s, e) =>
+        {
+            SetWindowMode(loggedIn: false); // khóa cỡ cần cửa sổ Windows đã được tạo
+            HookClosing();
+        };
         shell.Loaded += ShowLoginOnStart;
         return window;
     }
@@ -52,6 +57,29 @@ public partial class App : Application
         login.Reset();
         SetWindowMode(loggedIn: false);
         await shell.Navigation.PushModalAsync(login, false);
+    }
+
+    /// UPD1.1: đang có hộp thoại khóa (Dialogs) thì không cho đóng cửa sổ, kể cả bấm X hay Alt+F4.
+    void HookClosing()
+    {
+#if WINDOWS
+        if (closeHooked || window?.Handler?.PlatformView is not Microsoft.UI.Xaml.Window native) return;
+        closeHooked = true;
+        native.AppWindow.Closing += (sender, args) =>
+        {
+            if (Dialogs.IsOpen) args.Cancel = true;
+        };
+#endif
+    }
+
+    /// Làm mờ (false) hoặc bật lại (true) nút X của cửa sổ. Gọi từ Dialogs.
+    public void SetCloseEnabled(bool enabled)
+    {
+        HookClosing();
+#if WINDOWS
+        if (window?.Handler?.PlatformView is Microsoft.UI.Xaml.Window native)
+            WindowCloseButton.SetEnabled(native, enabled);
+#endif
     }
 
     void SetWindowMode(bool loggedIn)

@@ -24,15 +24,25 @@
 
 - Đăng nhập cho nhân viên và chủ quán. Mật khẩu lưu dạng băm PBKDF2, không lưu mật khẩu gốc. Vai trò lấy theo tài khoản: chủ quán thấy thêm doanh thu và các mục quản lý.
 - Trang Tổng quan: sơ đồ 30 chỗ ngồi chung và 3 phòng nhóm theo thời gian thực, phiên đang mở, nhắc nhở, doanh thu tuần (chỉ chủ quán), món bán chạy trong ngày.
-- Đặt chỗ trước cho chỗ ngồi hoặc phòng nhóm: chọn ngày, giờ, thời lượng, bấm chọn chỗ trên sơ đồ; đổi lịch, hủy lịch, check-in từ lịch đặt. Hệ thống chặn trùng giờ và quá sức chứa.
+- Đặt chỗ trước cho chỗ ngồi hoặc phòng nhóm: chọn ngày, giờ bắt đầu, giờ kết thúc, bấm chọn chỗ trên sơ đồ; đổi lịch, hủy lịch, check-in từ lịch đặt. Hệ thống chặn trùng giờ và quá sức chứa.
 - Check-in khách đến thẳng (khách thành viên hoặc khách vãng lai).
 - Gọi món cho chỗ đang có khách: chọn món theo loại, số lượng, ghi chú; món được cộng vào hóa đơn đang mở của phiên.
 - Tìm khách theo số điện thoại: khách cũ hiện tên, khách mới tự tạo khi lưu.
 - Đổi ngôn ngữ Anh / Việt ở mọi trang.
 
+**Mới trong bản UPD1.1**
+
+- Check-out & thanh toán: xem hóa đơn tạm tính (tiền chỗ + tiền món, tự trừ giờ gói thành viên), chọn tiền mặt / chuyển khoản / thẻ, tính tiền thối, chủ quán nhập được giảm giá; lưu phiếu thanh toán ra file `.txt`. Mở từ nút "Check-out & thanh toán", nút "Check-out" ở bảng Phiên đang mở, hoặc bấm vào chỗ đang có khách.
+- Đặt chỗ: chọn giờ kết thúc theo bước 30 phút; giờ mở cửa đọc từ bảng `CaLam`; đặt trước tối đa 14 ngày; phòng nhóm tự chọn sẵn phòng nhỏ nhất vừa đủ và cảnh báo khi nhóm nhỏ giữ phòng lớn.
+- Lịch quá 15 phút giữ chỗ mà khách chưa đến tự chuyển thành "Không đến" và trả chỗ cho người khác.
+- Check-in lịch đặt khi chỗ đó vẫn còn người ngồi: chọn chuyển khách sang một chỗ trống khác cùng loại.
+- Một khách (cùng SĐT) không giữ được hai chỗ trùng giờ; đổi lịch không đổi được sang khách khác.
+- Check-in khách vãng lai vào chỗ có lịch đặt sau trong ngày thì app nhắc giờ phải trả chỗ; thẻ Nhắc nhở báo khi chỗ sắp có khách đặt mà người cũ chưa về.
+- Hộp thoại lỗi đăng nhập là hộp thoại khóa: form đăng nhập giữ nguyên phía sau, nút X của cửa sổ và Alt+F4 không có tác dụng cho tới khi bấm OK.
+
 **Chưa có** (đánh dấu `TODO [...]` trong code, xem [Hướng phát triển](#hướng-phát-triển))
 
-- Check-out và thanh toán, in hóa đơn.
+- In hóa đơn trực tiếp ra máy in (hiện lưu thành file .txt rồi in bằng Notepad).
 - Bán gói thành viên, quản lý khách, thực đơn, nhân viên và ca, thống kê.
 
 ## Ảnh màn hình và cách dùng
@@ -56,7 +66,7 @@
 - Thẻ chào: số chỗ Đang dùng, Trống, Đã đặt; doanh thu hôm nay nếu là chủ quán.
 - Sơ đồ chỗ và phòng: xanh là đang dùng, trắng là trống, vàng là đã đặt (lịch bắt đầu trong 30 phút tới hoặc đang trong thời gian giữ chỗ). Bấm vào một chỗ để check-in, đặt trước, gọi món hoặc hủy lịch tùy trạng thái.
 - Phiên đang mở: chỗ, khách, giờ vào, thời gian đã ngồi, tạm tính (tiền chỗ theo phút cộng tiền món). Nút "Order thêm" mở trang gọi món với chỗ đó chọn sẵn.
-- Nhắc nhở: khách sắp đến, lịch đặt quá giờ giữ chỗ, gói thành viên sắp hết giờ hoặc hết hạn.
+- Nhắc nhở: khách sắp đến, chỗ sắp có khách đặt mà người cũ chưa về (nút Check-out), gói thành viên sắp hết giờ hoặc hết hạn.
 
 ### 3. Đặt chỗ
 
@@ -66,7 +76,7 @@ Khung bên trái để tạo lịch mới:
 
 1. Chọn loại: Chỗ ngồi hoặc Phòng nhóm, nhập số người.
 2. Chọn ngày bằng nút Hôm nay, Ngày mai hoặc chọn trên lịch. Sau 22:30, ngày mặc định tự chuyển sang hôm sau.
-3. Chọn giờ bắt đầu (mỗi mốc 30 phút) và thời lượng 1 đến 4 giờ.
+3. Chọn giờ bắt đầu và giờ kết thúc (mỗi mốc 30 phút, tới giờ đóng cửa). Chỉ nhận đặt trước tối đa 14 ngày.
 4. Bấm chọn một chỗ trống trên sơ đồ. Chỗ mờ là không trống trong khung giờ đã chọn hoặc không đủ sức chứa.
 5. Nhập số điện thoại khách. Khách cũ sẽ hiện tên; khách mới cần nhập thêm họ tên.
 6. Kiểm tra dòng tóm tắt (chỗ, ngày, giờ, tiền tạm tính) rồi bấm "Đặt chỗ".
@@ -122,7 +132,7 @@ cd StudyCafe
 
 Cách nhanh nhất: **bấm đúp file `TaoDatabase.bat`** ở thư mục gốc dự án. File này tự tìm `schema.sql` và `seed.sql` trong folder dự án rồi tạo database, bảng, thủ tục và dữ liệu mẫu, không cần cài SSMS hay sqlcmd. Chỉ một file duy nhất, nên có thể gửi riêng file này và bỏ vào bất kỳ đâu trong folder dự án. Nếu máy chưa cài hoặc chưa bật SQL Server Express, cửa sổ sẽ báo rõ cần làm gì. Database đã có thì file giữ nguyên dữ liệu cũ, nên bấm lại nhiều lần cũng không sao.
 
-Nếu muốn tự chạy script, chạy lần lượt hai file trong thư mục `StudyCafe_Ver1/Database`: `schema.sql` trước, `seed.sql` sau.
+Nếu muốn tự chạy script, chạy lần lượt ba file trong thư mục `StudyCafe_Ver1/Database`: `schema.sql`, rồi `seed.sql`, rồi `lenhcosodulieu.sql`. Máy đã có database từ trước chỉ cần chạy `lenhcosodulieu.sql` (hoặc bấm đúp lại `TaoDatabase.bat`, dữ liệu cũ giữ nguyên).
 
 Dùng SSMS: kết nối tới `.\SQLEXPRESS`, mở từng file và bấm Execute.
 
@@ -170,17 +180,20 @@ Các quy tắc dưới đây được kiểm tra trong thủ tục SQL nên luô
 
 **Đặt chỗ**
 
-- Giờ nhận đặt: 07:00 đến 23:00, giờ bắt đầu theo mốc 30 phút, giờ kết thúc phải trong cùng ngày.
+- Giờ nhận đặt: từ ca sớm nhất đến ca muộn nhất trong bảng `CaLam` (mặc định 07:00 đến 23:00), giờ bắt đầu và kết thúc theo mốc 30 phút, trong cùng ngày. Đặt trước tối đa 14 ngày.
+- Một khách (cùng SĐT) không giữ hai chỗ trùng giờ.
 - Không đặt giờ đã qua.
 - Hai lịch trên cùng một chỗ bị coi là trùng khi `bắt đầu mới < kết thúc cũ` và `kết thúc mới > bắt đầu cũ`. Lịch nối đuôi nhau (ví dụ 9:00–10:00 và 10:00–11:00) vẫn hợp lệ.
 - Số người không vượt quá sức chứa của chỗ hoặc phòng.
 - Số điện thoại khách gồm ít nhất 8 chữ số. Số chưa có trong hệ thống thì phải nhập họ tên để tạo khách mới.
-- Chỉ đổi hoặc hủy được lịch đang ở trạng thái "Đã đặt".
+- Chỉ đổi hoặc hủy được lịch đang ở trạng thái "Đã đặt". Đổi lịch không đổi được khách; muốn đổi khách thì hủy rồi đặt lịch mới.
+- Phòng nhóm: app chọn sẵn phòng nhỏ nhất đủ chỗ và nhắc khi nhóm nhỏ chọn phòng lớn hơn cần thiết.
 
 **Check-in**
 
-- Khách đã đặt: check-in được từ 30 phút trước giờ đặt đến hết giờ đặt.
-- Khách đến thẳng: chọn chỗ đang trống; không nhận vào chỗ có lịch đặt bắt đầu trong 30 phút tới hoặc đang trong 15 phút giữ chỗ.
+- Khách đã đặt: check-in được từ 30 phút trước giờ đặt đến 15 phút sau giờ đặt. Quá 15 phút mà chưa đến thì lịch thành "Không đến" và chỗ được trả lại; khách đến muộn hơn thì check-in như khách đến thẳng.
+- Chỗ đã đặt vẫn còn người ngồi lúc khách đặt tới: chuyển khách đặt sang chỗ trống khác cùng loại, đủ sức chứa.
+- Khách đến thẳng: chọn chỗ đang trống; không nhận vào chỗ có lịch đặt bắt đầu trong 30 phút tới hoặc đang trong 15 phút giữ chỗ. Chỗ có lịch đặt muộn hơn trong ngày thì app nhắc giờ khách phải trả chỗ.
 - Mỗi chỗ chỉ có tối đa một phiên đang mở.
 - Check-in tạo một phiên ngồi và một hóa đơn trống.
 
@@ -252,9 +265,12 @@ StudyCafe/
     ├── BookingsPage.cs            Trang Đặt chỗ
     ├── CheckInPage.cs             Hộp check-in khách đến thẳng
     ├── OrderPage.cs               Trang gọi món
+    ├── CheckoutPage.cs            Hộp check-out & thanh toán, phiếu thanh toán (UPD1.1)
+    ├── Dialogs.cs                 Hộp thoại khóa: chặn đóng cửa sổ khi đang báo lỗi (UPD1.1)
     ├── Database/
     │   ├── schema.sql             Tạo database, bảng, thủ tục
     │   ├── seed.sql               Dữ liệu mẫu và tài khoản dùng thử
+    │   ├── lenhcosodulieu.sql             UPD1.1: tính tiền và chốt hóa đơn (chạy lại nhiều lần được)
     │   ├── test.sql               Kiểm tra quy tắc đặt chỗ và check-in
     │   └── run-tests.ps1          Chạy kiểm tra trên một database tạm
     ├── Platforms/                 Mã riêng cho từng nền tảng
@@ -279,6 +295,8 @@ Kết quả đúng in ra dòng `ALL TESTS PASSED`. Các trường hợp được
 - Check-in lịch của ngày mai bị từ chối.
 - Check-in hai lần vào cùng một chỗ bị từ chối.
 - Hủy một lịch hai lần bị từ chối.
+- Đặt chỗ: cùng khách đặt trùng giờ bị từ chối; đổi lịch sang khách khác bị từ chối; đặt quá 14 ngày bị từ chối; lịch quá giờ giữ chỗ thành "Không đến"; check-in chuyển sang chỗ khác khi chỗ đặt còn người.
+- Check-out: tính tối thiểu 30 phút; số tiền đổi so với lúc xem thì bị từ chối; thanh toán hai lần bị từ chối; trừ đúng giờ gói thành viên.
 
 Nếu SQL Server không phải `.\SQLEXPRESS`, thêm tham số `-Server <tên máy chủ>`.
 

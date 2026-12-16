@@ -8,9 +8,9 @@ public class BookingsPage : AppPage
 {
     protected override string NavKey => "bookings";
 
-    // shortcut: giờ mở cửa cố định 7:00–23:00 (khớp 3 ca trong seed.sql), đọc từ bảng CaLam khi quán đổi giờ
-    static readonly TimeSpan Open = TimeSpan.FromHours(7), Close = TimeSpan.FromHours(23);
-    static readonly int[] Durations = [1, 2, 3, 4];
+    // Giờ mở / đóng cửa: đọc từ bảng CaLam mỗi lần mở trang (UPD1.1 P6), mặc định 7:00–23:00
+    static TimeSpan Open = TimeSpan.FromHours(7), Close = TimeSpan.FromHours(23);
+    const int Step = 30; // bước chọn giờ, phút
 
     /// Trang khác gọi sang với sẵn loại chỗ và chỗ cần đặt.
     public static (bool Rooms, int? SpotId)? Preselect { get; set; }
@@ -21,7 +21,7 @@ public class BookingsPage : AppPage
     int? spotId;
     DateTime day = FirstDay();
     TimeSpan start;
-    int hours = 1;
+    int minutes = 60;    // thời lượng đặt, bội số của 30 phút (UPD1.1 P6)
     string people = "1";
     string phone = "";
     string name = "";
@@ -31,16 +31,17 @@ public class BookingsPage : AppPage
     List<(int Id, string Name, decimal Price, int Capacity)> free = [];
     ContentView formBox = new(), spotsBox = new(), durationBox = new();
     Label spotHint = new(), summary = new();
+    string searchHint = "";
     Button save = new();
     int searchVersion;
 
-    TimeSpan End => start + TimeSpan.FromHours(hours);
+    TimeSpan End => start + TimeSpan.FromMinutes(minutes);
 
-    /// Giờ bắt đầu đặt được trong ngày: mỗi 30 phút, từ giờ mở cửa đến 1 tiếng trước giờ đóng, bỏ giờ đã qua.
+    /// Giờ bắt đầu đặt được trong ngày: mỗi 30 phút, từ giờ mở cửa đến 30 phút trước giờ đóng, bỏ giờ đã qua.
     static List<TimeSpan> Slots(DateTime date)
     {
         var list = new List<TimeSpan>();
-        for (var t = Open; t + TimeSpan.FromHours(1) <= Close; t += TimeSpan.FromMinutes(30))
+        for (var t = Open; t + TimeSpan.FromMinutes(Step) <= Close; t += TimeSpan.FromMinutes(Step))
             if (date.Date + t >= DateTime.Now) list.Add(t);
         return list;
     }
@@ -51,6 +52,8 @@ public class BookingsPage : AppPage
     protected override async Task<IEnumerable<View>> BuildBodyAsync()
     {
         Title = L("Bookings", "Đặt chỗ");
+        await Db.ExpireNoShowsAsync(); // UPD1.1 P1: lịch quá giờ giữ chỗ → không đến
+        (Open, Close) = await Db.OpeningHoursAsync();
         if (Preselect is { } p)
         {
             ResetForm();
@@ -71,7 +74,7 @@ public class BookingsPage : AppPage
         spotId = null;
         day = FirstDay();
         start = default;
-        hours = 1;
+        minutes = 60;
         people = "1";
         phone = name = "";
     }
@@ -89,7 +92,7 @@ public class BookingsPage : AppPage
     {
         var slots = Slots(day);
         if (!slots.Contains(start)) start = slots.Count > 0 ? slots[0] : Open;
-        FitHours();
+        FitDuration();
 
         // Loại chỗ + số người
         var type = Theme.Segmented(L("Seat", "Chỗ ngồi"), L("Room", "Phòng nhóm"), !rooms,
@@ -107,7 +110,7 @@ public class BookingsPage : AppPage
         today.Clicked += async (s, e) => { day = DateTime.Today; await RenderFormAsync(); };
         var tomorrow = Theme.Chip(L("Tomorrow", "Ngày mai"), day == DateTime.Today.AddDays(1));
         tomorrow.Clicked += async (s, e) => { day = DateTime.Today.AddDays(1); await RenderFormAsync(); };
-        var date = new DatePicker { MinimumDate = DateTime.Today, Date = day, Format = "dd/MM/yyyy" };
+        var date = new DatePicker { MinimumDate = DateTime.Today, MaximumDate = DateTime.Today.AddDays(Db.MaxAdvanceDays), Date = day, Format = "dd/MM/yyyy" };
         date.DateSelected += async (s, e) => { day = date.Date ?? day; await RenderFormAsync(); };
 
         // Giờ bắt đầu + thời lượng
@@ -121,7 +124,7 @@ public class BookingsPage : AppPage
         {
             if (startPicker.SelectedIndex < 0) return;
             start = slots[startPicker.SelectedIndex];
-            FitHours();
+            FitDuration();
             ShowDurations();
             await RefreshSpotsAsync();
         };
@@ -158,7 +161,7 @@ public class BookingsPage : AppPage
                 header,
                 Pair(Labeled(L("Type", "Loại chỗ"), type), peopleField),
                 Pair(Theme.Field(L("Date", "Ngày"), date), BottomAligned(new HorizontalStackLayout { Spacing = 6, Children = { today, tomorrow } })),
-                Pair(Theme.Field(L("Start time", "Giờ bắt đầu"), startPicker), Labeled(L("Duration", "Thời lượng"), durationBox)),
+                Halves(Theme.Field(L("Start time", "Giờ bắt đầu"), startPicker), durationBox),
                 new VerticalStackLayout
                 {
                     Spacing = 10,
@@ -171,22 +174,31 @@ public class BookingsPage : AppPage
         }, padding: new Thickness(24));
     }
 
-    void FitHours()
+    void FitDuration()
     {
-        while (hours > 1 && End > Close) hours--;
+        while (minutes > Step && End > Close) minutes -= Step;
     }
 
+    /// UPD1.1 P6: chọn giờ kết thúc theo bước 30 phút, tới giờ đóng cửa (thay cho 4 nút 1–4 giờ).
     void ShowDurations()
     {
-        var row = new HorizontalStackLayout { Spacing = 6 };
-        foreach (var h in Durations)
+        var options = new List<int>();
+        for (int m = Step; start + TimeSpan.FromMinutes(m) <= Close; m += Step) options.Add(m);
+        if (options.Count == 0) options.Add(Step);
+        if (!options.Contains(minutes)) minutes = minutes > options[^1] ? options[^1] : options[0];
+
+        var endPicker = new Picker
         {
-            var chip = Theme.Chip(L($"{h}h", $"{h} giờ"), h == hours);
-            chip.IsEnabled = start + TimeSpan.FromHours(h) <= Close;
-            chip.Clicked += async (s, e) => { hours = h; ShowDurations(); await RefreshSpotsAsync(); };
-            row.Add(chip);
-        }
-        durationBox.Content = row;
+            ItemsSource = options.Select(m => $"{(start + TimeSpan.FromMinutes(m)).ToString(@"hh\:mm")} · {AppState.Duration(TimeSpan.FromMinutes(m))}").ToList(),
+            SelectedIndex = options.IndexOf(minutes)
+        };
+        endPicker.SelectedIndexChanged += async (s, e) =>
+        {
+            if (endPicker.SelectedIndex < 0) return;
+            minutes = options[endPicker.SelectedIndex];
+            await RefreshSpotsAsync();
+        };
+        durationBox.Content = Theme.Field(L("End time", "Giờ kết thúc"), endPicker);
     }
 
     /// Lọc lại chỗ trống theo ngày, giờ, thời lượng, số người đang chọn.
@@ -211,8 +223,9 @@ public class BookingsPage : AppPage
 
         free = found;
         if (free.FindIndex(f => f.Id == spotId) < 0) spotId = null;
-        spotHint.Text = hint;
-        spotHint.IsVisible = hint.Length > 0;
+        // UPD1.1 P4: phòng nhóm chưa chọn thì chọn sẵn phòng nhỏ nhất vừa đủ (FreeSpotsAsync đã xếp theo sức chứa)
+        if (rooms && spotId == null && free.Count > 0) spotId = free[0].Id;
+        searchHint = hint;
         ShowSpots();
     }
 
@@ -223,9 +236,27 @@ public class BookingsPage : AppPage
 
         int i = free.FindIndex(f => f.Id == spotId);
         save.IsEnabled = i >= 0;
+
+        var hint = searchHint.Length > 0 ? searchHint : RoomAdvice(i);
+        spotHint.Text = hint;
+        spotHint.IsVisible = hint.Length > 0;
         summary.Text = i < 0
             ? (rooms ? L("Pick a free room above.", "Bấm chọn một phòng trống ở trên.") : L("Pick a free seat on the map above.", "Bấm chọn một chỗ trống trên sơ đồ."))
-            : $"{free[i].Name} · {day:dd/MM} · {start:hh\\:mm}–{End:hh\\:mm} · {L("about", "tạm tính")} {AppState.Money(free[i].Price * hours)}";
+            : $"{free[i].Name} · {day:dd/MM} · {start:hh\\:mm}–{End:hh\\:mm} ({AppState.Duration(TimeSpan.FromMinutes(minutes))}) · {L("about", "tạm tính")} {AppState.Money(Math.Round(free[i].Price * minutes / 60))}";
+    }
+
+    /// UPD1.1 P4: gợi ý phòng vừa đủ; cảnh báo khi nhóm nhỏ giữ phòng quá rộng mà vẫn còn phòng nhỏ hơn.
+    string RoomAdvice(int selectedIndex)
+    {
+        if (!rooms || selectedIndex < 0 || !int.TryParse(people, out var n)) return "";
+        var chosen = free[selectedIndex];
+        var smallest = free[0];
+        if (chosen.Id == smallest.Id)
+            return L($"{chosen.Name} is the smallest free room that fits {n} people.", $"{chosen.Name} là phòng trống nhỏ nhất đủ chỗ cho {n} người.");
+        if (chosen.Capacity > smallest.Capacity)
+            return L($"{smallest.Name} ({smallest.Capacity} people) is also free and fits {n} people. Keep bigger rooms for bigger groups.",
+                     $"{smallest.Name} ({smallest.Capacity} người) cũng trống và đủ cho {n} người. Nên để phòng lớn cho nhóm đông.");
+        return "";
     }
 
     async Task SaveAsync()
@@ -259,7 +290,7 @@ public class BookingsPage : AppPage
         spotId = booking.SpotId;
         day = booking.Start.Date < DateTime.Today ? DateTime.Today : booking.Start.Date;
         start = booking.Start.TimeOfDay;
-        hours = Math.Max(1, (int)Math.Ceiling((booking.End - booking.Start).TotalHours));
+        minutes = Math.Max(Step, (int)Math.Ceiling((booking.End - booking.Start).TotalMinutes / Step) * Step);
         people = booking.People.ToString();
         phone = booking.Phone;
         name = booking.Customer;
@@ -339,6 +370,7 @@ public class BookingsPage : AppPage
         {
             "DaNhan" => Theme.Badge(L("Checked in", "Đã nhận"), Theme.Accent, Colors.White),
             "DaHuy" => Theme.Badge(L("Cancelled", "Đã hủy"), Colors.White, Theme.MutedColor),
+            "KhongDen" => Theme.Badge(L("No-show", "Không đến"), Theme.Warn, Theme.OwnerText),
             _ => Theme.Badge(L("Reserved", "Đã đặt"), Theme.Reserved, Theme.Text)
         };
         badge.VerticalOptions = LayoutOptions.Center;
@@ -379,6 +411,15 @@ public class BookingsPage : AppPage
     static Grid Pair(View left, View right)
     {
         var grid = new Grid { ColumnSpacing = 12, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
+        grid.Add(left, 0, 0);
+        grid.Add(right, 1, 0);
+        return grid;
+    }
+
+    /// Hai khối chia đôi chiều ngang.
+    static Grid Halves(View left, View right)
+    {
+        var grid = new Grid { ColumnSpacing = 12, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) } };
         grid.Add(left, 0, 0);
         grid.Add(right, 1, 0);
         return grid;

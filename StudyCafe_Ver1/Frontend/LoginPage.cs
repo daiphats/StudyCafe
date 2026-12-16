@@ -2,7 +2,8 @@ namespace StudyCafe_Ver1;
 
 /// <summary>
 /// Form đăng nhập. Nằm đè lên Dashboard (xem App.xaml.cs): đăng nhập đúng thì form ẩn đi, Dashboard hiện ra;
-/// đăng xuất thì chính form này hiện lại. Lỗi hiện thành hộp thoại, phải bấm OK mới tắt.
+/// đăng xuất thì chính form này hiện lại. Lỗi hiện thành hộp thoại khóa (Dialogs): phải bấm OK mới tắt,
+/// trong lúc đó form đăng nhập giữ nguyên phía sau và nút X của cửa sổ không bấm được.
 /// </summary>
 public class LoginPage : ContentPage
 {
@@ -64,6 +65,7 @@ public class LoginPage : ContentPage
         {
             if (!login.IsEnabled) return;
             string? error;
+            bool wrongPassword = false;
             if (username.Trim().Length == 0 || password.Length == 0)
                 error = L("Enter your username and password.", "Hãy nhập tên đăng nhập và mật khẩu.");
             else
@@ -71,9 +73,8 @@ public class LoginPage : ContentPage
                 login.IsEnabled = false;
                 try
                 {
-                    error = await Db.LoginAsync(username.Trim(), password)
-                        ? null
-                        : L("Wrong username or password.", "Sai tên đăng nhập hoặc mật khẩu.");
+                    wrongPassword = !await Db.LoginAsync(username.Trim(), password);
+                    error = wrongPassword ? L("Wrong username or password.", "Sai tên đăng nhập hoặc mật khẩu.") : null;
                 }
                 catch (Exception ex)
                 {
@@ -89,8 +90,9 @@ public class LoginPage : ContentPage
                 return;
             }
 
-            await DisplayAlertAsync(L("Can't log in", "Không đăng nhập được"), error, "OK");
-            pass.Text = "";
+            await Dialogs.AlertAsync(this, L("Can't log in", "Không đăng nhập được"), error, "OK");
+            // Form giữ nguyên: chỉ xóa mật khẩu khi gõ sai; lỗi kết nối thì giữ để bấm đăng nhập lại ngay
+            if (wrongPassword) pass.Text = "";
             (username.Trim().Length == 0 ? user : pass).Focus();
         }
 

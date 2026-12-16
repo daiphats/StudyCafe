@@ -9,6 +9,7 @@ public class CheckInPage : ContentPage
     readonly IReadOnlyList<Spot> spots;
     readonly HashSet<int> free;
     readonly ContentView map = new();
+    readonly Label note = Theme.MutedLabel("", 12.5);
     readonly Button confirm = Theme.PrimaryButton("Check-in");
     int? selected;
 
@@ -53,6 +54,7 @@ public class CheckInPage : ContentPage
             {
                 header,
                 map,
+                note,
                 customer.View,
                 new HorizontalStackLayout { Spacing = 10, Children = { confirm, close } }
             }
@@ -79,8 +81,19 @@ public class CheckInPage : ContentPage
                 SpotPicker.Build(spots.Where(s => s.IsRoom).ToList(), free, selected, Pick)
             }
         };
-        var name = spots.FirstOrDefault(s => s.Id == selected)?.Name;
+        var spot = spots.FirstOrDefault(s => s.Id == selected);
+        var name = spot?.Name;
         confirm.Text = name == null ? L("Pick a free seat", "Chọn một chỗ trống") : $"Check-in · {name}";
         confirm.IsEnabled = name != null;
+
+        // UPD1.1 P3: chỗ trống bây giờ nhưng có lịch đặt sau trong ngày → báo nhân viên dặn khách trả chỗ đúng giờ
+        if (spot?.Next is { } next)
+        {
+            note.Text = L($"{spot.Name} is booked by {next.Customer} at {next.Start:HH:mm}. Tell the customer to leave the seat before then.",
+                          $"{spot.Name} có lịch đặt của {next.Customer} lúc {next.Start:HH:mm}. Dặn khách trả chỗ trước giờ đó.");
+            note.TextColor = Theme.OwnerText;
+            note.IsVisible = true;
+        }
+        else note.IsVisible = false;
     }
 }
