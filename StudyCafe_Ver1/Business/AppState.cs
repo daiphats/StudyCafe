@@ -3,10 +3,9 @@
 namespace StudyCafe_Ver1;
 
 public enum AppLanguage { English, Vietnamese }
-public enum UserRole { Staff, Owner }
 
 /// <summary>
-/// Trạng thái dùng chung cho cả app: ngôn ngữ đang chọn, vai trò người dùng.
+/// Trạng thái dùng chung cho cả app: ngôn ngữ đang chọn, người đứng quầy, quản lý đang mở khu quản lý.
 /// Trang nào cũng có thể đọc từ đây để hiện đúng ngôn ngữ và đúng quyền.
 /// </summary>
 public static class AppState
@@ -14,12 +13,13 @@ public static class AppState
     /// Ngôn ngữ mặc định: tiếng Anh.
     public static AppLanguage Language { get; set; } = AppLanguage.English;
 
-    // Người đang đăng nhập, gán trong Db.LoginAsync
+    // Người đang đứng quầy, gán trong Db.SignIn
     public static int StaffId { get; set; }
-    public static UserRole Role { get; set; } = UserRole.Staff;
     public static string StaffName { get; set; } = "";
 
-    public static bool IsOwner => Role == UserRole.Owner;
+    // Quản lý đang mở khu quản lý (đăng nhập riêng ở tab "Quản lý"); null khi ở quầy
+    public static StaffCard? Manager { get; set; }
+    public static bool InManager => Manager != null;
     public static bool IsEnglish => Language == AppLanguage.English;
 
     static readonly CultureInfo En = new("en-US");

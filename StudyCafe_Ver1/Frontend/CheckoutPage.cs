@@ -31,8 +31,10 @@ public class CheckoutPage : ContentPage
     CheckoutPreview? preview;
     List<BillLine> lines = [];
     string method = "TienMat";
-    string discountText = "";
     string cashText = "";
+    VoucherState voucher = new();
+    int? voucherSession;          // hóa đơn mà voucher đang giữ thuộc về
+    List<VoucherBatch> batches = [];
     string? receipt;              // có giá trị = đã thanh toán xong, đang xem phiếu
     int paidBillId;
     bool busy;
@@ -69,12 +71,16 @@ public class CheckoutPage : ContentPage
             }
             if (!sessions.Any(s => s.Id == sessionId)) sessionId = sessions.FirstOrDefault()?.Id;
 
+            if (voucherSession != sessionId) { voucher = new(); voucherSession = sessionId; } // sang hóa đơn khác: bỏ mã cũ
+
             preview = null;
             lines = [];
+            batches = await Db.VoucherBatchesAsync();
             if (sessionId is { } id)
             {
                 preview = await Db.CheckoutPreviewAsync(id);
                 lines = await Db.BillAsync(id);
+                if (voucher.Code is { } code) await VoucherBox.CheckAsync(voucher, code, preview.Subtotal);
             }
             Render();
         }
@@ -98,7 +104,7 @@ public class CheckoutPage : ContentPage
         var root = new VerticalStackLayout { Spacing = 18, Children = { Header(), SessionPicker() } };
 
         if (preview == null)
-            root.Add(Theme.MutedLabel(L("No customer is checked in right now.", "Hiện chưa có khách nào đang ngồi.")));
+            root.Add(Theme.EmptyState(L("No customer is checked in right now. Check in from the Dashboard first.", "Hiện chưa có khách nào đang ngồi. Hãy check-in ở trang Tổng quan trước.")));
         else
         {
             var columns = new Grid
@@ -146,7 +152,7 @@ public class CheckoutPage : ContentPage
             {
                 if (busy || session.Id == sessionId) return;
                 sessionId = session.Id;
-                discountText = cashText = "";
+                cashText = "";
                 await LoadAsync();
             };
             flex.Add(chip);
@@ -182,8 +188,10 @@ public class CheckoutPage : ContentPage
             var title = $"{item.Quantity} × {item.Name}" + (item.Note == null ? "" : $" ({item.Note})");
             list.Add(Row(title, AppState.Money(item.Price * item.Quantity)));
         }
-        if (lines.Count == 0) list.Add(Theme.MutedLabel(L("No items ordered.", "Không gọi món nào."), 12.5));
+        if (lines.Count == 0) list.Add(Theme.EmptyState(L("No items ordered.", "Không gọi món nào."), 12.5));
         list.Add(Row(L("Items total", "Tiền món"), AppState.Money(p.ItemsTotal), bold: true));
+        if (p.PromoAmount > 0 && !UsingVoucher(p)) // UPD1.2 C5: khuyến mãi database tự chọn
+            list.Add(Row(L($"Promotion: {p.PromoName}", $"Khuyến mãi: {p.PromoName}"), "-" + AppState.Money(p.PromoAmount), bold: true));
 
         var recalc = Theme.LinkButton(L("Recalculate time", "Tính lại giờ"));
         recalc.HorizontalOptions = LayoutOptions.Start;
@@ -203,12 +211,10 @@ public class CheckoutPage : ContentPage
         var changeLabel = Theme.MutedLabel("", 13);
         var pay = Theme.PrimaryButton("");
 
-        // Tính lại số phải trả, tiền thối mỗi khi gõ giảm giá / tiền khách đưa
+        // Tính lại tiền thối mỗi khi gõ tiền khách đưa
         void Update()
         {
-            decimal? discount = AppState.IsOwner ? ParseMoney(discountText, emptyIsZero: true) : 0;
-            bool discountOk = discount is { } d && d >= 0 && d <= p.Total;
-            decimal due = p.Total - (discountOk ? discount!.Value : 0);
+            decimal due = Due(p);
             dueLabel.Text = AppState.Money(due);
             changeLabel.Text = "";
 
@@ -220,23 +226,34 @@ public class CheckoutPage : ContentPage
                 else if (given < due) { changeLabel.Text = L($"Short by {AppState.Money(due - given.Value)}", $"Còn thiếu {AppState.Money(due - given.Value)}"); cashOk = false; }
                 else changeLabel.Text = L($"Change: {AppState.Money(given.Value - due)}", $"Tiền thối: {AppState.Money(given.Value - due)}");
             }
-            if (!discountOk) changeLabel.Text = L("The discount is not valid.", "Số tiền giảm giá không hợp lệ.");
-
             changeLabel.IsVisible = !string.IsNullOrEmpty(changeLabel.Text);
             pay.Text = $"{L("Pay", "Thanh toán")} · {AppState.Money(due)}";
-            pay.IsEnabled = !busy && discountOk && cashOk;
+            pay.IsEnabled = !busy && cashOk;
         }
 
         list.Add(Theme.FieldLabel(L("Amount due", "Khách cần trả")));
         list.Add(dueLabel);
-        list.Add(Row(L("Subtotal", "Tạm tính"), AppState.Money(p.Total)));
+        list.Add(Row(L("Subtotal", "Tạm tính"), AppState.Money(p.Subtotal)));
+        if (UsingVoucher(p)) list.Add(Row($"Voucher {voucher.Code}", "-" + AppState.Money(voucher.Preview!.Amount)));
+        else if (p.PromoAmount > 0) list.Add(Row(L($"Promotion: {p.PromoName}", $"Khuyến mãi: {p.PromoName}"), "-" + AppState.Money(p.PromoAmount)));
+        if (UnusedPartLost(p)) list.Add(Theme.MutedLabel(L("The voucher is bigger than the bill; the rest is not refunded.", "Voucher lớn hơn hóa đơn, phần dư không hoàn lại."), 12.5));
 
-        // Giảm giá: chỉ chủ quán được nhập, tránh nhân viên tự giảm
-        if (AppState.IsOwner)
+        list.Add(Theme.FieldLabel("Voucher"));
+        list.Add(VoucherBox.Build(voucher, p.Subtotal, batches, Render));
+        if (voucher.Code != null && p.PromoAmount > 0) // mỗi hóa đơn một loại giảm: khách chọn
         {
-            var discountEntry = new Entry { Text = discountText, Keyboard = Keyboard.Numeric, Placeholder = "0", MaxLength = 12 };
-            discountEntry.TextChanged += (s, e) => { discountText = e.NewTextValue ?? ""; Update(); };
-            list.Add(Theme.Field(L("Discount (VND, owner only)", "Giảm giá (đồng, chỉ chủ quán)"), discountEntry));
+            var pick = Theme.ChipRow(2);
+            foreach (var (useVoucher, text) in new[]
+                     {
+                         (false, L($"Promotion -{AppState.Money(p.PromoAmount)}", $"Khuyến mãi -{AppState.Money(p.PromoAmount)}")),
+                         (true, $"Voucher -{AppState.Money(voucher.Preview!.Amount)}")
+                     })
+            {
+                var chip = Theme.Chip(text, UsingVoucher(p) == useVoucher);
+                chip.Clicked += (s, e) => { voucher.UseVoucher = useVoucher; Render(); };
+                Theme.Place(pick, chip);
+            }
+            list.Add(pick);
         }
 
         // Hình thức thanh toán
@@ -267,12 +284,20 @@ public class CheckoutPage : ContentPage
         list.Add(cashBox);
         list.Add(changeLabel);
 
-        pay.Clicked += async (s, e) => await PayAsync(p);
+        pay.OnSave(async () => await PayAsync(p), L("Paying…", "Đang thanh toán…"));
         list.Add(pay);
         ShowMethods();
 
         return Theme.CardBox(list, Theme.Soft, radius: 20, padding: new Thickness(18));
     }
+
+    // Voucher và khuyến mãi không cộng dồn: mặc định cái giảm nhiều hơn, khách đổi được.
+    bool UsingVoucher(CheckoutPreview p) => voucher.Code != null && Rules.PickVoucher(voucher.Preview!.Amount, p.PromoAmount, voucher.UseVoucher);
+
+    decimal Due(CheckoutPreview p) => UsingVoucher(p) ? p.Subtotal - voucher.Preview!.Amount : p.Total;
+
+    bool UnusedPartLost(CheckoutPreview p) =>
+        UsingVoucher(p) && batches.FirstOrDefault(b => b.Id == voucher.Preview!.BatchId) is { Kind: "SoTien" } batch && batch.Value > p.Subtotal;
 
     // =====================================================================
     // THANH TOÁN
@@ -280,22 +305,27 @@ public class CheckoutPage : ContentPage
     async Task PayAsync(CheckoutPreview p)
     {
         if (busy) return;
-        decimal discount = AppState.IsOwner ? ParseMoney(discountText, emptyIsZero: true) ?? -1 : 0;
-        if (discount < 0 || discount > p.Total) return;
-        decimal due = p.Total - discount;
+        decimal due = Due(p);
+        string? code = UsingVoucher(p) ? voucher.Code : null; // không chọn voucher thì mã còn nguyên
+        decimal voucherAmount = code == null ? 0 : voucher.Preview!.Amount;
+        bool unusedLost = UnusedPartLost(p);
+        string voucherText = code == null ? "" : $"\nVoucher {code}: -{AppState.Money(voucherAmount)}"
+            + (unusedLost ? L("\nThe unused part is not refunded.", "\nPhần dư của voucher không hoàn lại.") : "");
         string methodText = MethodText(method);
 
         if (!await Dialogs.ConfirmAsync(this, L("Confirm payment", "Xác nhận thanh toán"),
-                $"{p.SpotName} · {CustomerText(p.Customer)}\n{methodText}: {AppState.Money(due)}",
+                $"{p.SpotName} · {CustomerText(p.Customer)}{voucherText}\n{methodText}: {AppState.Money(due)}",
                 L("Pay", "Thanh toán"), L("Back", "Quay lại")))
             return;
 
         busy = true;
         try
         {
-            var (billId, paidAt) = await Db.PayAsync(p.SessionId, method, discount, due);
+            var (billId, paidAt) = await Db.PayAsync(p.SessionId, method, due, code);
             paidBillId = billId;
-            receipt = BuildReceipt(p, lines, discount, due, methodText, method == "TienMat" ? ParseMoney(cashText, false) : null, billId, paidAt);
+            receipt = BuildReceipt(p, lines, due, methodText, method == "TienMat" ? ParseMoney(cashText, false) : null, billId, paidAt,
+                                   code, voucherAmount, unusedLost);
+            voucher = new();
             ShowReceipt();
         }
         catch (Exception ex)
@@ -315,7 +345,7 @@ public class CheckoutPage : ContentPage
         paper.HorizontalOptions = LayoutOptions.Center;
 
         var save = Theme.PrimaryButton(L("Save receipt (.txt)", "Lưu hóa đơn (.txt)"));
-        save.Clicked += async (s, e) => await SaveReceiptAsync();
+        save.OnSave(async () => await SaveReceiptAsync());
         var done = Theme.OutlineButton(L("Done", "Xong"));
         done.Clicked += async (s, e) => await CloseAsync();
 
@@ -344,15 +374,16 @@ public class CheckoutPage : ContentPage
             await File.WriteAllTextAsync(file, receipt, Encoding.UTF8);
             await Dialogs.AlertAsync(this, L("Saved", "Đã lưu"), file);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await Dialogs.AlertAsync(this, L("Not saved", "Chưa lưu được"), ex.Message);
+            await Dialogs.AlertAsync(this, L("Not saved", "Chưa lưu được"), L("Could not write the receipt file to Documents\\StudyCafe\\HoaDon. Check that the folder is not read-only and the disk is not full, then press Save again.", "Không ghi được file phiếu vào Documents\\StudyCafe\\HoaDon. Kiểm tra thư mục không bị khóa ghi và ổ đĩa còn chỗ, rồi bấm Lưu lại."));
         }
     }
 
     /// Phiếu thanh toán dạng chữ, rộng 42 ký tự (vừa giấy in nhiệt 80 mm).
-    static string BuildReceipt(CheckoutPreview p, List<BillLine> lines, decimal discount, decimal due,
-                               string methodText, decimal? cash, int billId, DateTime paidAt)
+    static string BuildReceipt(CheckoutPreview p, List<BillLine> lines, decimal due,
+                               string methodText, decimal? cash, int billId, DateTime paidAt,
+                               string? code, decimal voucherAmount, bool unusedLost)
     {
         const int W = 42;
         var sb = new StringBuilder();
@@ -381,8 +412,10 @@ public class CheckoutPage : ContentPage
         foreach (var item in lines)
             Line($"{item.Quantity} x {item.Name}", AppState.Money(item.Price * item.Quantity));
         sb.AppendLine(rule);
-        Line(L("Subtotal", "Tạm tính"), AppState.Money(p.Total));
-        if (discount > 0) Line(L("Discount", "Giảm giá"), "-" + AppState.Money(discount));
+        Line(L("Subtotal", "Tạm tính"), AppState.Money(p.Subtotal));
+        if (code != null) Line($"Voucher {code}", "-" + AppState.Money(voucherAmount));
+        else if (p.PromoAmount > 0) Line(L($"Promo: {p.PromoName}", $"KM: {p.PromoName}"), "-" + AppState.Money(p.PromoAmount));
+        if (unusedLost) sb.AppendLine(L("  Unused voucher value is not refunded.", "  Phần dư voucher không hoàn lại."));
         Line(L("TOTAL", "TỔNG CỘNG"), AppState.Money(due));
         Line(L("Paid by", "Hình thức"), methodText);
         if (cash is { } c && c >= due)

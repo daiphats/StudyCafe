@@ -30,6 +30,7 @@ public partial class App : Application
             HookClosing();
         };
         shell.Loaded += ShowLoginOnStart;
+        StartIdleTimer();
         return window;
     }
 
@@ -49,14 +50,104 @@ public partial class App : Application
 
     public async Task LogoutAsync()
     {
+        while (shell.Navigation.ModalStack.Count > 0) await shell.Navigation.PopModalAsync(false); // đóng mọi hộp đang mở (kể cả màn hình khóa)
+        locked = false;
         AppState.StaffId = 0;
         AppState.StaffName = "";
-        AppState.Role = UserRole.Staff;
+        AppState.Manager = null;
         await shell.GoToAsync("//TongQuan", false);
         if (shell.CurrentPage is AppPage page) await page.ReloadAsync(); // chưa đăng nhập → trang để trống
         login.Reset();
         SetWindowMode(loggedIn: false);
         await shell.Navigation.PushModalAsync(login, false);
+    }
+
+    // =====================================================================
+    // KHU QUẢN LÝ: người đứng quầy giữ nguyên, chỉ thêm / bỏ AppState.Manager
+    // =====================================================================
+    public async Task EnterManagerAsync(StaffCard manager)
+    {
+        AppState.Manager = manager;
+        await shell.GoToAsync("//Reports", false);
+    }
+
+    public async Task ExitManagerAsync()
+    {
+        AppState.Manager = null;
+        await shell.GoToAsync("//TongQuan", false);
+    }
+
+    // =====================================================================
+    // UPD1.2 C1: MÀN HÌNH KHÓA QUẦY + TỰ KHÓA SAU 5 PHÚT KHÔNG AI CHẠM MÁY
+    // =====================================================================
+    static readonly TimeSpan IdleLock = TimeSpan.FromMinutes(5);
+    DateTime lastInput = DateTime.Now;
+    bool locked, idleHooked;
+
+    /// Khóa quầy: hiện màn hình chọn người + PIN đè lên trang đang mở. PIN đúng thì đổi người, không đăng xuất.
+    public async Task LockAsync()
+    {
+        if (locked || AppState.StaffId == 0) return;
+        locked = true;
+        // Đang mở form đăng nhập quản lý thì đóng; đang ở khu quản lý thì mở khóa xong về quầy
+        if (shell.Navigation.ModalStack.LastOrDefault() is ManagerLoginPage) await shell.Navigation.PopModalAsync(false);
+        bool wasManager = AppState.InManager;
+        AppState.Manager = null;
+        var page = new LockPage(
+            onUnlocked: async () =>
+            {
+                await shell.Navigation.PopModalAsync(false);
+                locked = false;
+                lastInput = DateTime.Now;
+                if (wasManager) await shell.GoToAsync("//TongQuan", false);
+                if (shell.CurrentPage is AppPage current) await current.ReloadAsync(); // vẽ lại theo quyền của người mới
+            },
+            onPassword: async () =>
+            {
+                await shell.Navigation.PopModalAsync(false);
+                locked = false;
+                await LogoutAsync();
+            });
+        await shell.Navigation.PushModalAsync(page, false);
+    }
+
+    /// Từ form đăng nhập: đăng nhập bằng PIN (chế độ quầy).
+    public Task PinLoginAsync() => shell.Navigation.PushModalAsync(new LockPage(
+        onUnlocked: async () =>
+        {
+            await shell.Navigation.PopModalAsync(false); // màn hình PIN
+            lastInput = DateTime.Now;
+            await ShowMainAsync();                       // form đăng nhập
+        },
+        onPassword: () => shell.Navigation.PopModalAsync(false)), false);
+
+    /// Mỗi 10 giây xem đã quá 5 phút chưa ai chạm chuột / bàn phím chưa. Đang mở hộp thoại thì chờ.
+    void StartIdleTimer()
+    {
+        Dispatcher.StartTimer(TimeSpan.FromSeconds(10), () =>
+        {
+            HookIdle();
+            if (AppState.StaffId != 0 && !locked && !Dialogs.IsOpen && DateTime.Now - lastInput > IdleLock)
+                _ = LockAsync();
+            return true;
+        });
+    }
+
+    /// Ghi lại lần chạm / gõ phím gần nhất ở cấp cửa sổ (handledEventsToo = true: cả khi nút đã xử lý sự kiện).
+    void HookIdle()
+    {
+#if WINDOWS
+        if (idleHooked || window?.Handler?.PlatformView is not Microsoft.UI.Xaml.Window native
+            || native.Content is not Microsoft.UI.Xaml.UIElement root) return;
+        idleHooked = true;
+        root.AddHandler(Microsoft.UI.Xaml.UIElement.PointerPressedEvent,
+            new Microsoft.UI.Xaml.Input.PointerEventHandler((s, e) => lastInput = DateTime.Now), true);
+        // UPD1.2 D: không tính di chuột: trang tự tải lại (Tổng quan mỗi 30 giây) làm WinUI phát PointerMoved dù chuột đứng yên → không bao giờ tự khóa
+        root.AddHandler(Microsoft.UI.Xaml.UIElement.PointerWheelChangedEvent,
+            new Microsoft.UI.Xaml.Input.PointerEventHandler((s, e) => lastInput = DateTime.Now), true);
+        root.AddHandler(Microsoft.UI.Xaml.UIElement.KeyDownEvent,
+            new Microsoft.UI.Xaml.Input.KeyEventHandler((s, e) => lastInput = DateTime.Now), true);
+#endif
     }
 
     /// UPD1.1: đang có hộp thoại khóa (Dialogs) thì không cho đóng cửa sổ, kể cả bấm X hay Alt+F4.
@@ -91,7 +182,7 @@ public partial class App : Application
         double screenH = display.Density > 0 ? display.Height / display.Density : 1080;
         // Màn hình nhỏ thì thu cửa sổ lại cho vừa (chừa chỗ cho thanh taskbar)
         double w = Math.Min(loggedIn ? 1360 : 440, screenW);
-        double h = Math.Min(loggedIn ? 900 : 640, screenH - 48);
+        double h = Math.Min(loggedIn ? 900 : 740, screenH - 48);
 
 #if WINDOWS
         if (window.Handler?.PlatformView is Microsoft.UI.Xaml.Window native

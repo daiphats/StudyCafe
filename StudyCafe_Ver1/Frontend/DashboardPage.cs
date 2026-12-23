@@ -4,14 +4,14 @@ using Microsoft.Maui.Controls.Shapes;
 namespace StudyCafe_Ver1;
 
 /// <summary>
-/// DASHBOARD – góc nhìn nhân viên / chủ quán, viết hoàn toàn bằng C#. Số liệu đọc từ SQL Server (Db.cs).
+/// DASHBOARD – màn hình quầy, ai cũng như nhau, viết hoàn toàn bằng C#. Số liệu đọc từ SQL Server (Db.cs).
 ///
 /// Bố cục từ trên xuống:
 ///   1. Thanh trên (chung mọi trang, xem AppHeader.cs)
 ///   2. Quick Actions: 8 nút chức năng
-///   3. Thẻ chào (ảnh quán + 3 trạng thái + doanh thu nếu là chủ quán) | Sơ đồ chỗ & phòng
+///   3. Thẻ chào (ảnh quán + 3 trạng thái) | Sơ đồ chỗ & phòng
 ///   4. Active Sessions (phiên đang mở) | Reminders (nhắc nhở)
-///   5. Weekly Revenue (chỉ chủ quán) | Best Seller Today
+///   5. Best Seller Today (doanh thu chỉ xem ở khu quản lý)
 ///
 /// CHỖ ĐỂ CODE TÍNH NĂNG: tìm "TODO [" (Ctrl+F) hoặc mở View → Task List.
 /// </summary>
@@ -21,24 +21,57 @@ public class DashboardPage : AppPage
 
     List<Spot> spots = [];
 
+    // Tự tải lại để thời gian ngồi, tạm tính, trạng thái chỗ và nhắc nhở luôn mới.
+    // Trang này không có ô nhập nên tải lại không làm mất gì người dùng đang gõ.
+    static readonly TimeSpan AutoRefresh = TimeSpan.FromSeconds(30);
+    IDispatcherTimer? timer;
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        timer ??= CreateRefreshTimer();
+        timer.Start();
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        timer?.Stop(); // sang trang khác hoặc mở hộp check-in / thanh toán thì thôi tải lại
+    }
+
+    IDispatcherTimer CreateRefreshTimer()
+    {
+        var t = Dispatcher.CreateTimer();
+        t.Interval = AutoRefresh;
+        t.Tick += async (s, e) =>
+        {
+            // Chưa đăng nhập (form đăng nhập đang đè lên), đang có hộp thoại hoặc hộp check-in / thanh toán → bỏ qua lượt này
+            if (AppState.StaffId == 0 || Dialogs.IsOpen || Navigation.ModalStack.Count > 0) return;
+            await ReloadAsync();
+        };
+        return t;
+    }
+
     protected override async Task<IEnumerable<View>> BuildBodyAsync()
     {
         Title = L("Dashboard", "Tổng quan");
 
-        await Db.ExpireNoShowsAsync(); // UPD1.1 P1: lịch quá giờ giữ chỗ → không đến, trả chỗ
-        spots = await Db.SpotsAsync();
-        var sessions = await Db.SessionsAsync();
-        var reminders = await Db.RemindersAsync();
-        var week = AppState.IsOwner ? await Db.WeekAsync() : [];
-        var top = await Db.TopItemsAsync();
+        await Db.ExpireNoShowsAsync(); // UPD1.1 P1: lịch quá giờ giữ chỗ → không đến, trả chỗ (chạy trước vì đổi trạng thái chỗ)
 
-        var overview = Columns((1, WelcomeCard(week)), (2, SeatMapCard()));
-        var running = Columns((2, SessionsCard(sessions)), (1, RemindersCard(reminders)));
-        var bottom = AppState.IsOwner
-            ? Columns((1, WeeklyRevenueCard(week)), (1, BestSellerCard(top)))
-            : Columns((1, BestSellerCard(top)));
+        // UPD1.2 A4: các truy vấn đọc độc lập chạy song song thay vì lần lượt
+        var spotsTask = Db.SpotsAsync();
+        var sessionsTask = Db.SessionsAsync();
+        var remindersTask = Db.RemindersAsync();
+        var topTask = Db.TopItemsAsync();
+        var roomsTodayTask = Db.RoomsTodayAsync();
+        await Task.WhenAll(spotsTask, sessionsTask, remindersTask, topTask, roomsTodayTask);
+        spots = spotsTask.Result;
 
-        return new View[] { BuildQuickActions(), overview, running, bottom };
+        var overview = Columns((1, WelcomeCard()), (2, SeatMapCard()));
+        var running = Columns((2, SessionsCard(sessionsTask.Result)), (1, RemindersCard(remindersTask.Result)));
+        var bottom = BestSellerCard(topTask.Result);
+
+        return new View[] { BuildQuickActions(), overview, running, RoomsTodayCard(roomsTodayTask.Result), bottom };
     }
 
     // =====================================================================
@@ -103,7 +136,7 @@ public class DashboardPage : AppPage
     // =====================================================================
     // 3. THẺ CHÀO | SƠ ĐỒ CHỖ & PHÒNG
     // =====================================================================
-    View WelcomeCard(List<DayRevenue> week)
+    View WelcomeCard()
     {
         var banner = Theme.ImagePlaceholder(140, caption: L("Café photo / banner", "Ảnh quán / banner"), radius: 20, iconSize: 28);
         // TODO [Ảnh quán]: thay bằng ảnh thật:
@@ -134,17 +167,6 @@ public class DashboardPage : AppPage
                 stats
             }
         };
-
-        // Doanh thu hôm nay: chỉ chủ quán thấy (mục 3 của kế hoạch)
-        if (AppState.IsOwner)
-        {
-            var revenue = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
-            var revLabel = Theme.MutedLabel(L("Today's revenue", "Doanh thu hôm nay"));
-            revLabel.VerticalOptions = LayoutOptions.Center;
-            revenue.Add(revLabel, 0, 0);
-            revenue.Add(new Label { Text = AppState.Money(week[Db.TodayIndex].Amount), FontFamily = Theme.FontBold, FontSize = 20, TextColor = Theme.Text }, 1, 0);
-            info.Add(Theme.CardBox(revenue, Colors.White, radius: 16, padding: new Thickness(14, 12)));
-        }
 
         info.Add(new HorizontalStackLayout { Spacing = 10, Children = { checkIn, bookSeat } });
 
@@ -184,12 +206,14 @@ public class DashboardPage : AppPage
         for (int r = 0; r < rowCount; r++) seatGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         for (int i = 0; i < seats.Count; i++) seatGrid.Add(SeatCell(seats[i]), i % 10, i / 10);
 
-        // Phòng học nhóm
-        var roomGrid = new Grid { ColumnSpacing = 12 };
+        // Phòng học nhóm: 3 phòng mỗi hàng (UPD1.2 A3 thêm phòng nên xuống hàng thay vì bóp nhỏ)
+        const int roomColumns = 3;
+        var roomGrid = new Grid { ColumnSpacing = 12, RowSpacing = 12 };
+        for (int c = 0; c < roomColumns; c++) roomGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
         for (int i = 0; i < rooms.Count; i++)
         {
-            roomGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            roomGrid.Add(RoomCard(rooms[i]), i, 0);
+            if (i % roomColumns == 0) roomGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            roomGrid.Add(RoomCard(rooms[i]), i % roomColumns, i / roomColumns);
         }
 
         return Theme.CardBox(new VerticalStackLayout
@@ -265,9 +289,7 @@ public class DashboardPage : AppPage
             _ => Theme.Badge(StatusText(room.Status), Colors.White, Theme.MutedColor)
         };
 
-        var next = room.Status == SeatStatus.InUse ? CustomerText(room.Occupant)
-            : room.Next != null ? $"{room.Next.Customer} · {TimeRange(room.Next)}"
-            : L("No more bookings today", "Hôm nay chưa có lịch");
+        var next = SpotPicker.NowDetail(room) ?? L("No more bookings today", "Hôm nay chưa có lịch");
 
         // Nút hành động thay đổi theo trạng thái phòng
         var actionLabel = room.Status switch
@@ -293,11 +315,70 @@ public class DashboardPage : AppPage
             }
         };
 
-        return Theme.CardBox(new VerticalStackLayout
+        var card = Theme.CardBox(new VerticalStackLayout
         {
             Spacing = 8,
             Children = { top, badge, Theme.MutedLabel(next, 12), actionBtn }
         }, Theme.Bg, radius: 18, padding: new Thickness(12));
+        card.MinimumHeightRequest = 96; // UPD1.2 A3
+        return card;
+    }
+
+    // =====================================================================
+    // UPD1.2 A3: PHÒNG HÔM NAY
+    // =====================================================================
+    static Grid RoomsTodayRowGrid() => new()
+    {
+        ColumnSpacing = 8,
+        Padding = new Thickness(6, 8),
+        ColumnDefinitions =
+        {
+            new ColumnDefinition(new GridLength(90)),   // Phòng
+            new ColumnDefinition(GridLength.Star),      // Người đặt
+            new ColumnDefinition(new GridLength(110)),  // SĐT
+            new ColumnDefinition(new GridLength(70)),   // Số người
+            new ColumnDefinition(new GridLength(110)),  // Bắt đầu–Kết thúc
+            new ColumnDefinition(new GridLength(110)),  // Trạng thái
+        }
+    };
+
+    View RoomsTodayCard(List<Booking> bookings)
+    {
+        var table = new VerticalStackLayout();
+        var head = RoomsTodayRowGrid();
+        string[] titles = { L("Room", "Phòng"), L("Booked by", "Người đặt"), L("Phone", "SĐT"), L("People", "Số người"), L("Time", "Giờ"), L("Status", "Trạng thái") };
+        for (int i = 0; i < titles.Length; i++) head.Add(Theme.MutedLabel(titles[i], 12), i, 0);
+        table.Add(head);
+
+        foreach (var b in bookings)
+        {
+            table.Add(new BoxView { HeightRequest = 1, Color = Theme.Divider });
+            var r = RoomsTodayRowGrid();
+            r.Add(Cell(b.SpotName, bold: true), 0, 0);
+            r.Add(Cell(b.Customer), 1, 0);
+            r.Add(Cell(b.Phone), 2, 0);
+            r.Add(Cell(b.People.ToString()), 3, 0);
+            r.Add(Cell(TimeRange(b)), 4, 0);
+            var badge = b.State switch
+            {
+                "DangDung" => Theme.Badge(L("In use", "Đang dùng"), Theme.Accent, Colors.White),
+                "DaXong" => Theme.Badge(L("Done", "Đã xong"), Colors.White, Theme.MutedColor),
+                "KhongDen" => Theme.Badge(L("No-show", "Không đến"), Theme.Warn, Theme.OwnerText),
+                _ => Theme.Badge(L("Upcoming", "Sắp tới"), Theme.Reserved, Theme.Text)
+            };
+            badge.HorizontalOptions = LayoutOptions.Start;
+            badge.VerticalOptions = LayoutOptions.Center;
+            r.Add(badge, 5, 0);
+            table.Add(r);
+        }
+        if (bookings.Count == 0) table.Add(Theme.EmptyState(L("No room bookings today.", "Hôm nay chưa có lịch đặt phòng.")));
+
+        var count = Theme.MutedLabel(L($"{bookings.Count} bookings", $"{bookings.Count} lịch"));
+        return Theme.CardBox(new VerticalStackLayout
+        {
+            Spacing = 12,
+            Children = { CardHeader(L("Rooms today", "Phòng hôm nay"), count), table }
+        }, padding: new Thickness(22));
     }
 
     // =====================================================================
@@ -310,13 +391,14 @@ public class DashboardPage : AppPage
         Padding = new Thickness(6, 8),
         ColumnDefinitions =
         {
-            new ColumnDefinition(new GridLength(80)),   // Seat
+            new ColumnDefinition(new GridLength(60)),   // Seat
             new ColumnDefinition(GridLength.Star),      // Customer
-            new ColumnDefinition(new GridLength(80)),   // Checked in
-            new ColumnDefinition(new GridLength(80)),   // Duration
-            new ColumnDefinition(new GridLength(120)),  // Subtotal
-            new ColumnDefinition(GridLength.Auto),      // Buttons
+            new ColumnDefinition(new GridLength(70)),   // Checked in
+            new ColumnDefinition(new GridLength(70)),   // Duration
+            new ColumnDefinition(new GridLength(70)),   // Expected out (UPD1.2 B4)
+            new ColumnDefinition(new GridLength(110)),  // Subtotal
         }
+        // Nút thao tác nằm ở dòng thứ hai của mỗi phiên: để chung một dòng thì màn hẹp bị cắt mất nút Check-out
     };
 
     View SessionsCard(List<Session> sessions)
@@ -325,11 +407,12 @@ public class DashboardPage : AppPage
 
         // Dòng tiêu đề
         var head = SessionRowGrid();
-        string[] titles = { L("Seat", "Chỗ"), L("Customer", "Khách"), L("Checked in", "Giờ vào"), L("Duration", "Đã ngồi"), L("Subtotal", "Tạm tính") };
+        string[] titles = { L("Seat", "Chỗ"), L("Customer", "Khách"), L("Checked in", "Giờ vào"), L("Duration", "Đã ngồi"),
+                            L("Leaves at", "Giờ về"), L("Subtotal", "Tạm tính") };
         for (int i = 0; i < titles.Length; i++)
         {
             var t = Theme.MutedLabel(titles[i], 12);
-            if (i == 4) t.HorizontalTextAlignment = TextAlignment.End;
+            if (i == 5) t.HorizontalTextAlignment = TextAlignment.End;
             head.Add(t, i, 0);
         }
         table.Add(head);
@@ -344,20 +427,34 @@ public class DashboardPage : AppPage
             r.Add(Cell(CustomerText(session.Customer)), 1, 0);
             r.Add(Cell(session.CheckIn.ToString("HH:mm")), 2, 0);
             r.Add(Cell(AppState.Duration(DateTime.Now - session.CheckIn)), 3, 0);
+            // UPD1.2 B4: giờ dự kiến về; quá giờ thì cả dòng tô màu cảnh báo
+            r.Add(Cell(session.ExpectedOut?.ToString("HH:mm") ?? L("Not set", "Chưa rõ"), bold: session.Overdue), 4, 0);
             var total = Cell(AppState.Money(session.Subtotal), bold: true);
             total.HorizontalTextAlignment = TextAlignment.End;
-            r.Add(total, 4, 0);
+            r.Add(total, 5, 0);
 
             var orderMore = Theme.SmallButton(L("Order more", "Order thêm"), primary: false);
             orderMore.BackgroundColor = Theme.Bg;
             orderMore.Clicked += async (s, e) => await OpenOrder(session.SpotId);
             var checkOut = Theme.SmallButton("Check-out", primary: true);
             checkOut.Clicked += async (s, e) => await OpenCheckout(session.Id, null);
-            r.Add(new HorizontalStackLayout { Spacing = 6, Children = { orderMore, checkOut } }, 5, 0);
+            var buttons = new HorizontalStackLayout { Spacing = 6, HorizontalOptions = LayoutOptions.End, Margin = new Thickness(6, 0, 6, 8) };
+            foreach (var (minutes, label) in new[] { (30, L("+30m", "+30p")), (60, L("+1h", "+1 giờ")) })
+            {
+                var extend = Theme.SmallButton(label, primary: false);
+                extend.BackgroundColor = Theme.Bg;
+                SemanticProperties.SetDescription(extend, L($"Extend {session.SpotName} by {label}", $"Gia hạn {session.SpotName} {label}"));
+                extend.OnSave(() => TryAsync(() => Db.ExtendAsync(session.Id, minutes), L($"Extended {label}", $"Đã gia hạn {label}")), "…");
+                buttons.Add(extend);
+            }
+            buttons.Add(orderMore);
+            buttons.Add(checkOut);
 
-            table.Add(r);
+            var row = new VerticalStackLayout { Children = { r, buttons } };
+            if (session.Overdue) row.BackgroundColor = Theme.Warn;
+            table.Add(row);
         }
-        if (sessions.Count == 0) table.Add(Theme.MutedLabel(L("Nobody has checked in yet.", "Chưa có khách nào check-in.")));
+        if (sessions.Count == 0) table.Add(Theme.EmptyState(L("Nobody has checked in yet. Press Check-in to seat a customer.", "Chưa có khách nào check-in. Bấm Check-in để nhận khách.")));
 
         var count = Theme.MutedLabel(L($"{sessions.Count} open", $"{sessions.Count} đang mở"));
         return Theme.CardBox(new VerticalStackLayout
@@ -367,7 +464,7 @@ public class DashboardPage : AppPage
         }, padding: new Thickness(22));
     }
 
-    static Label Cell(string text, bool bold = false) => new()
+    static new Label Cell(string text, bool bold = false) => new()
     {
         Text = text,
         FontFamily = bold ? Theme.FontSemiBold : Theme.FontRegular,
@@ -395,46 +492,14 @@ public class DashboardPage : AppPage
             g.Add(btn, 1, 0);
             list.Add(Theme.CardBox(g, item.Urgent ? Theme.Warn : Theme.Bg, radius: 16, padding: new Thickness(14, 10, 10, 10)));
         }
-        if (reminders.Count == 0) list.Add(Theme.MutedLabel(L("Nothing to do.", "Không có việc cần làm.")));
+        if (reminders.Count == 0) list.Add(Theme.EmptyState(L("Nothing to do.", "Không có việc cần làm.")));
 
         return Theme.CardBox(list, padding: new Thickness(22));
     }
 
     // =====================================================================
-    // 5. WEEKLY REVENUE (chỉ chủ quán) | BEST SELLER TODAY
+    // 5. BEST SELLER TODAY
     // =====================================================================
-    View WeeklyRevenueCard(List<DayRevenue> week)
-    {
-        decimal max = Math.Max(1, week.Max(d => d.Amount)); // cả tuần chưa có doanh thu thì không chia cho 0
-        string[] dayNames = AppState.IsEnglish
-            ? new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
-            : new[] { "T2", "T3", "T4", "T5", "T6", "T7", "CN" };
-
-        var chart = new Grid { ColumnSpacing = 10, HeightRequest = 150 };
-        foreach (var day in week)
-        {
-            chart.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            var bar = new BoxView
-            {
-                HeightRequest = (double)(day.Amount / max) * 115,
-                CornerRadius = 10,
-                Color = day.DayIndex == Db.TodayIndex ? Theme.Accent : Theme.BarLight
-            };
-            var label = Theme.MutedLabel(dayNames[day.DayIndex], 11);
-            label.HorizontalOptions = LayoutOptions.Center;
-            var column = new VerticalStackLayout { Spacing = 6, VerticalOptions = LayoutOptions.End, Children = { bar, label } };
-            ToolTipProperties.SetText(column, $"{dayNames[day.DayIndex]}: {AppState.Money(day.Amount)}");
-            chart.Add(column, day.DayIndex, 0);
-        }
-
-        var note = Theme.MutedLabel(L("owner only", "chỉ chủ quán thấy"), 12);
-        return Theme.CardBox(new VerticalStackLayout
-        {
-            Spacing = 16,
-            Children = { CardHeader(L("Weekly Revenue", "Doanh thu tuần"), note), chart }
-        }, padding: new Thickness(22));
-    }
-
     View BestSellerCard(List<TopItem> top)
     {
         var list = new VerticalStackLayout { Spacing = 10, Children = { CardHeader(L("Best Seller Today", "Bán chạy hôm nay")) } };
@@ -458,7 +523,7 @@ public class DashboardPage : AppPage
             g.Add(count, 2, 0);
             list.Add(g);
         }
-        if (top.Count == 0) list.Add(Theme.MutedLabel(L("No orders yet today.", "Hôm nay chưa có món nào được gọi.")));
+        if (top.Count == 0) list.Add(Theme.EmptyState(L("No orders yet today.", "Hôm nay chưa có món nào được gọi.")));
 
         return Theme.CardBox(list, padding: new Thickness(22));
     }
@@ -544,8 +609,8 @@ public class DashboardPage : AppPage
             case "bookroom": await OpenBooking(rooms: true, null); break;
             case "reschedule": await OnNavigate("bookings", label); break;
             case "checkout": await OpenCheckout(null, null); break;
-            // TODO [Sell Membership]: chọn khách + gói (GoiThanhVien) → tạo DangKyGoi (NgayBD, NgayHetHan, GioConLai).
-            // TODO [New Customer]: form họ tên + số điện thoại → thêm KhachHang (kiểm tra trùng số điện thoại).
+            case "sellplan": await Navigation.PushModalAsync(new SellPlanPage("", "", ReloadAsync)); break; // UPD1.2 C5
+            case "newcustomer": CustomersPage.StartAdding = true; await Shell.Current.GoToAsync("//Customers"); break; // UPD1.2 C3
             default: await NotReady(label); break;
         }
     }
@@ -589,7 +654,8 @@ public class DashboardPage : AppPage
         if (item.ActionKey == "cancelbooking") await ConfirmCancelAsync(item.BookingId, what);
         else if (item.ActionKey == "checkin") await ConfirmCheckInAsync(item.BookingId, what);
         else if (item.ActionKey == "checkoutspot") await OpenCheckout(null, item.SpotId);
-        // TODO [Bán gói / Xem gói từ nhắc nhở]: mở Sell Membership hoặc chi tiết DangKyGoi của khách.
+        else if (item.ActionKey == "sellplan") await Navigation.PushModalAsync(new SellPlanPage("", "", ReloadAsync));
+        else if (item.ActionKey == "viewplan") await Shell.Current.GoToAsync("//Customers");
         else await NotReady(label);
     }
 }

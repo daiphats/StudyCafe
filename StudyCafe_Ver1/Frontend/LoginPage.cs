@@ -70,7 +70,8 @@ public class LoginPage : ContentPage
                 error = L("Enter your username and password.", "Hãy nhập tên đăng nhập và mật khẩu.");
             else
             {
-                login.IsEnabled = false;
+                login.IsEnabled = false; // UPD1.2 D: nút mờ + chữ "Đang đăng nhập…", chống bấm hai lần (cả khi bấm Enter)
+                login.Text = L("Logging in…", "Đang đăng nhập…");
                 try
                 {
                     wrongPassword = !await Db.LoginAsync(username.Trim(), password);
@@ -81,6 +82,7 @@ public class LoginPage : ContentPage
                     error = Db.Describe(ex);
                 }
                 login.IsEnabled = true;
+                login.Text = L("Log in", "Đăng nhập");
             }
 
             if (error == null)
@@ -105,6 +107,13 @@ public class LoginPage : ContentPage
             () => { AppState.Language = AppLanguage.Vietnamese; Render(); });
         language.HorizontalOptions = LayoutOptions.Center;
 
+        // UPD1.2 C1, C2: quầy dùng chung máy đăng nhập bằng PIN; nhân viên xem ca / chấm công bằng Mã NV + PIN
+        var pinLogin = Theme.OutlineButton(L("Counter login with PIN", "Đăng nhập quầy bằng PIN"));
+        pinLogin.Clicked += async (s, e) => await ((App)Application.Current!).PinLoginAsync();
+        var myInfo = Theme.LinkButton(L("My info · clock in / out", "Thông tin của tôi · vào ca / tan ca"));
+        myInfo.HorizontalOptions = LayoutOptions.Center;
+        myInfo.Clicked += async (s, e) => await Navigation.PushModalAsync(new MyInfoPage(), false);
+
         var leaf = Theme.Icon(Theme.Icons.Leaf, Theme.Accent, 44);
         var title = Theme.TitleLabel("Study Café");
         title.HorizontalOptions = LayoutOptions.Center;
@@ -119,7 +128,7 @@ public class LoginPage : ContentPage
                 leaf, title, subtitle,
                 Theme.Field(L("Username", "Tên đăng nhập"), user),
                 Theme.Field(L("Password", "Mật khẩu"), pass, eye),
-                login, language
+                login, pinLogin, myInfo, language
             }
         }, padding: new Thickness(28));
         card.VerticalOptions = LayoutOptions.Center;

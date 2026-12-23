@@ -11,6 +11,8 @@ public class CheckInPage : ContentPage
     readonly ContentView map = new();
     readonly Label note = Theme.MutedLabel("", 12.5);
     readonly Button confirm = Theme.PrimaryButton("Check-in");
+    readonly Picker leaveAt = new();
+    List<DateTime?> leaveOptions = [];
     int? selected;
 
     public CheckInPage(IReadOnlyList<Spot> spots, int? spotId, Func<Task> onDone)
@@ -23,29 +25,46 @@ public class CheckInPage : ContentPage
         var customer = new CustomerInput("", "", optional: true);
         ShowMap();
 
-        confirm.Clicked += async (s, e) =>
+        confirm.OnSave(async () =>
         {
             if (selected is not { } chosen) return;
             confirm.IsEnabled = false;
             try
             {
-                await Db.CheckInAsync(chosen, customer.Phone, customer.Name);
+                var leave = leaveAt.SelectedIndex >= 0 && leaveAt.SelectedIndex < leaveOptions.Count ? leaveOptions[leaveAt.SelectedIndex] : null;
+                await Db.CheckInAsync(chosen, customer.Phone, customer.Name, leave);
+                AppPage.NextToast = L("Checked in", "Đã check-in");
                 await Navigation.PopModalAsync();
                 await onDone();
             }
             catch (Exception ex)
             {
                 confirm.IsEnabled = true;
-                await DisplayAlertAsync("Check-in", Db.Describe(ex), "OK");
+                await Dialogs.AlertAsync(this, "Check-in", Db.Describe(ex));
             }
-        };
+        }, L("Checking in…", "Đang check-in…"));
 
         var close = Theme.OutlineButton(L("Close", "Đóng"));
         close.Clicked += async (s, e) => await Navigation.PopModalAsync();
 
-        var header = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
+        // UPD1.2 (mục 2.1): nhân viên không cần tự dò sơ đồ, app chọn chỗ chung trống đầu tiên không vướng lịch trong 2 giờ tới
+        var auto = Theme.OutlineButton(L("Auto-assign a seat", "Xếp chỗ tự động"));
+        auto.Clicked += (s, e) => AutoAssign();
+
+        var header = new Grid
+        {
+            ColumnSpacing = 12,
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Auto) }
+        };
         header.Add(Theme.HeadingLabel("Check-in"), 0, 0);
-        header.Add(SpotPicker.Legend(), 1, 0);
+        header.Add(auto, 1, 0);
+        header.Add(SpotPicker.Legend(), 2, 0);
+
+        // UPD1.2 B4: giờ dự kiến về (mặc định +2 giờ, có "Chưa rõ"); danh sách giờ nạp sau khi biết giờ đóng cửa
+        var leaveField = Theme.Field(L("Expected to leave at", "Giờ dự kiến về"), leaveAt);
+        leaveField.WidthRequest = 260;
+        leaveField.HorizontalOptions = LayoutOptions.Start;
+        _ = LoadLeaveOptionsAsync();
 
         var card = Theme.CardBox(new VerticalStackLayout
         {
@@ -56,6 +75,7 @@ public class CheckInPage : ContentPage
                 map,
                 note,
                 customer.View,
+                leaveField,
                 new HorizontalStackLayout { Spacing = 10, Children = { confirm, close } }
             }
         }, padding: new Thickness(28));
@@ -64,6 +84,46 @@ public class CheckInPage : ContentPage
         card.VerticalOptions = LayoutOptions.Center;
 
         Content = new ScrollView { Content = new Grid { Padding = new Thickness(24), Children = { card } } };
+    }
+
+    /// Các mốc +1 giờ … tới giờ đóng cửa, chọn sẵn +2 giờ. Database tự lấy giờ kết thúc lịch nếu khách check-in từ lịch đặt.
+    async Task LoadLeaveOptionsAsync()
+    {
+        var close = TimeSpan.FromHours(23);
+        try { close = (await Db.OpeningHoursAsync()).Close; } catch { /* lỗi đọc giờ mở cửa: dùng 23:00 như Db.OpeningHoursAsync */ }
+        var now = DateTime.Now;
+        var closeAt = now.Date + close;
+        leaveOptions = [null];
+        var labels = new List<string> { L("Not sure yet", "Chưa rõ") };
+        for (int h = 1; h <= 8 && now.AddHours(h) <= closeAt; h++)
+        {
+            leaveOptions.Add(now.AddHours(h));
+            labels.Add($"{now.AddHours(h):HH:mm} · {AppState.Duration(TimeSpan.FromHours(h))}");
+        }
+        if (closeAt > now && !leaveOptions.Contains(closeAt) && closeAt < now.AddHours(9))
+        {
+            leaveOptions.Add(closeAt);
+            labels.Add($"{closeAt:HH:mm} · {L("closing", "đóng cửa")}");
+        }
+        leaveAt.ItemsSource = labels;
+        leaveAt.SelectedIndex = leaveOptions.Count > 2 ? 2 : leaveOptions.Count - 1; // +2 giờ, gần đóng cửa thì lấy mốc cuối
+    }
+
+    /// Chọn chỗ ngồi chung trống đầu tiên không có lịch đặt trong 2 giờ tới (mục 2.1).
+    void AutoAssign()
+    {
+        var limit = DateTime.Now.AddHours(2);
+        var seat = spots.FirstOrDefault(s => !s.IsRoom && free.Contains(s.Id) && (s.Next == null || s.Next.Start >= limit));
+        if (seat == null)
+        {
+            note.Text = L("No free seat without a booking in the next 2 hours. Pick a seat on the map.",
+                          "Không còn chỗ trống nào rảnh trong 2 giờ tới. Hãy chọn trên sơ đồ.");
+            note.TextColor = Theme.OwnerText;
+            note.IsVisible = true;
+            return;
+        }
+        selected = seat.Id;
+        ShowMap();
     }
 
     void ShowMap()
@@ -78,7 +138,7 @@ public class CheckInPage : ContentPage
                 Theme.FieldLabel(L("Shared seating", "Chỗ ngồi chung")),
                 SpotPicker.Build(spots.Where(s => !s.IsRoom).ToList(), free, selected, Pick),
                 Theme.FieldLabel(L("Study rooms", "Phòng học nhóm")),
-                SpotPicker.Build(spots.Where(s => s.IsRoom).ToList(), free, selected, Pick)
+                SpotPicker.Build(spots.Where(s => s.IsRoom).ToList(), free, selected, Pick, SpotPicker.NowDetail)
             }
         };
         var spot = spots.FirstOrDefault(s => s.Id == selected);

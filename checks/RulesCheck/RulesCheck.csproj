@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Kiểm tra các luật thuần C# của app (cách chạy xem README) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\StudyCafe_Ver1\Business\Models.cs" Link="Models.cs" />
+    <Compile Include="..\..\StudyCafe_Ver1\Business\Rules.cs" Link="Rules.cs" />
+  </ItemGroup>
+</Project>
