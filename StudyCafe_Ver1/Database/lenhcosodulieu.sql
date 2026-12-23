@@ -35,35 +35,35 @@ returns table
 as
 return
 with phien as (
-    select ps.maphien, ps.makh, ps.giovao, c.tencho, c.loai, c.giagio, h.mahd, h.tienmon,
-           case when datediff(minute, ps.giovao, @luc) < 0 then 0 else datediff(minute, ps.giovao, @luc) end as phutngoi
-    from phiensudung ps
-    join chongoi c on c.macho = ps.macho
-    join hoadon h on h.maphien = ps.maphien
-    where ps.maphien = @maphien
+    select ps.MaPhien, ps.MaKH, ps.GioVao, c.TenCho, c.Loai, c.GiaGio, h.MaHD, h.TienMon,
+           case when datediff(minute, ps.GioVao, @luc) < 0 then 0 else datediff(minute, ps.GioVao, @luc) end as phutngoi
+    from PhienSuDung ps
+    join ChoNgoi c on c.MaCho = ps.MaCho
+    join HoaDon h on h.MaPhien = ps.MaPhien
+    where ps.MaPhien = @maphien
 ),
 tinh as (
-    select phien.*, dbo.fn_sophuttinhtien(phien.phutngoi) as phuttinh, goi.madk, goi.tengoi, goi.giocon
+    select phien.*, dbo.fn_sophuttinhtien(phien.phutngoi) as phuttinh, goi.MaDK, goi.TenGoi, goi.giocon
     from phien
     outer apply (
         -- gói còn hiệu lực của khách: ưu tiên gói theo ngày, rồi gói sắp hết hạn trước
-        select top 1 dk.madk, g.tengoi, dk.gioconlai as giocon
-        from dangkygoi dk
-        join goithanhvien g on g.magoi = dk.magoi
-        where dk.makh = phien.makh
-          and phien.loai = 'Cho'
-          and cast(@luc as date) between dk.ngaybd and dk.ngayhethan
-          and (dk.gioconlai is null or dk.gioconlai > 0)
-        order by case when dk.gioconlai is null then 0 else 1 end, dk.ngayhethan
+        select top 1 dk.MaDK, g.TenGoi, dk.GioConLai as giocon
+        from DangKyGoi dk
+        join GoiThanhVien g on g.MaGoi = dk.MaGoi
+        where dk.MaKH = phien.MaKH
+          and phien.Loai = 'Cho'
+          and cast(@luc as date) between dk.NgayBD and dk.NgayHetHan
+          and (dk.GioConLai is null or dk.GioConLai > 0)
+        order by case when dk.GioConLai is null then 0 else 1 end, dk.NgayHetHan
     ) goi
 )
-select t.maphien, t.mahd, t.tencho, t.giovao, t.phutngoi, t.phuttinh, t.giagio, t.tienmon,
-       t.madk, t.tengoi, t.giocon, tru.giotrugoi,
-       cast(round((t.phuttinh - tru.giotrugoi * 60) * t.giagio / 60.0, 0) as decimal(12,0)) as tiencho
+select t.MaPhien, t.MaHD, t.TenCho, t.GioVao, t.phutngoi, t.phuttinh, t.GiaGio, t.TienMon,
+       t.MaDK, t.TenGoi, t.giocon, tru.giotrugoi,
+       cast(round((t.phuttinh - tru.giotrugoi * 60) * t.GiaGio / 60.0, 0) as decimal(12,0)) as TienCho
 from tinh t
 cross apply (
     select cast(case
-                    when t.madk is null then 0
+                    when t.MaDK is null then 0
                     when t.giocon is null then t.phuttinh / 60.0          -- gói theo ngày: miễn hết
                     when t.giocon * 60 >= t.phuttinh then t.phuttinh / 60.0
                     else t.giocon                                         -- gói giờ không đủ: dùng hết phần còn lại
@@ -76,17 +76,17 @@ create or alter procedure sp_xemhoadon @maphien int
 as
 begin
     set nocount on;
-    if not exists (select 1 from phiensudung where maphien = @maphien and trangthai = 'DangDung')
+    if not exists (select 1 from PhienSuDung where MaPhien = @maphien and TrangThai = 'DangDung')
         throw 50012, 'phien', 1;
 
     -- tiền món tính lại từ chi tiết, không tin con số đang lưu
-    select x.maphien, x.mahd, x.tencho, kh.hoten, x.giovao, sysdatetime() as luc,
-           x.phutngoi, x.phuttinh, x.giagio, x.tiencho,
-           (select isnull(sum(ct.soluong * ct.dongia), 0) from chitiethoadon ct where ct.mahd = x.mahd) as tienmon,
-           x.madk, x.tengoi, x.giocon, x.giotrugoi
+    select x.MaPhien, x.MaHD, x.TenCho, kh.HoTen, x.GioVao, sysdatetime() as luc,
+           x.phutngoi, x.phuttinh, x.GiaGio, x.TienCho,
+           (select isnull(sum(ct.SoLuong * ct.DonGia), 0) from ChiTietHoaDon ct where ct.MaHD = x.MaHD) as TienMon,
+           x.MaDK, x.TenGoi, x.giocon, x.giotrugoi
     from dbo.fn_tinhtien(@maphien, sysdatetime()) x
-    join phiensudung ps on ps.maphien = x.maphien
-    left join khachhang kh on kh.makh = ps.makh;
+    join PhienSuDung ps on ps.MaPhien = x.MaPhien
+    left join KhachHang kh on kh.MaKH = ps.MaKH;
 end
 go
 
@@ -105,28 +105,28 @@ begin
 
     begin tran;
         -- khóa hóa đơn và phiên: hai máy cùng bấm thanh toán thì máy sau phải chờ rồi bị từ chối
-        select @mahd = h.mahd
-        from hoadon h with (updlock, holdlock)
-        join phiensudung ps with (updlock, holdlock) on ps.maphien = h.maphien
-        where h.maphien = @maphien and h.trangthai = 'Mo' and ps.trangthai = 'DangDung';
-        if @mahd is null throw 50012, 'hoadon', 1;
+        select @mahd = h.MaHD
+        from HoaDon h with (updlock, holdlock)
+        join PhienSuDung ps with (updlock, holdlock) on ps.MaPhien = h.MaPhien
+        where h.MaPhien = @maphien and h.TrangThai = 'Mo' and ps.TrangThai = 'DangDung';
+        if @mahd is null throw 50012, 'HoaDon', 1;
 
         if @hinhthuc is null or @hinhthuc not in (N'TienMat', N'ChuyenKhoan', N'The')
             throw 50014, 'hinhthuc', 1;
 
-        update hoadon
-        set tienmon = (select isnull(sum(soluong * dongia), 0) from chitiethoadon where mahd = @mahd)
-        where mahd = @mahd;
+        update HoaDon
+        set TienMon = (select isnull(sum(SoLuong * DonGia), 0) from ChiTietHoaDon where MaHD = @mahd)
+        where MaHD = @mahd;
 
-        select @tiencho = tiencho, @tienmon = tienmon, @madk = madk, @giocon = giocon, @giotru = giotrugoi
+        select @tiencho = TienCho, @tienmon = TienMon, @madk = MaDK, @giocon = giocon, @giotru = giotrugoi
         from dbo.fn_tinhtien(@maphien, @luc);
 
         if @giamgia is null or @giamgia < 0 or @giamgia > @tiencho + @tienmon
-            throw 50015, 'giamgia', 1;
+            throw 50015, 'GiamGia', 1;
 
         -- phân quyền ở tầng CSDL: chỉ chủ quán (MaVaiTro = 1, đang hoạt động) mới được nhập giảm giá
         if @giamgia > 0 and not exists (select 1 from NhanVien where MaNV = @manv and MaVaiTro = 1 and TrangThai = 1)
-            throw 50015, 'giamgia', 1;
+            throw 50015, 'GiamGia', 1;
 
         if @tiencho + @tienmon - @giamgia <> @tongdaxem
             throw 50013, 'tongdoi', 1;
@@ -134,22 +134,22 @@ begin
         -- chỉ gói theo giờ mới bị trừ giờ; điều kiện >= chặn trừ âm khi hai phiên cùng khách chốt cùng lúc
         if @madk is not null and @giocon is not null and @giotru > 0
         begin
-            update dangkygoi set gioconlai = gioconlai - @giotru
-            where madk = @madk and gioconlai >= @giotru;
+            update DangKyGoi set GioConLai = GioConLai - @giotru
+            where MaDK = @madk and GioConLai >= @giotru;
             if @@rowcount = 0 throw 50016, 'goi', 1;
         end
 
-        update hoadon
-        set tiencho = @tiencho, giamgia = @giamgia, tongtien = @tiencho + @tienmon - @giamgia,
-            hinhthuctt = @hinhthuc, ngaylap = @luc, trangthai = 'DaTT'
-        where mahd = @mahd;
+        update HoaDon
+        set TienCho = @tiencho, GiamGia = @giamgia, TongTien = @tiencho + @tienmon - @giamgia,
+            HinhThucTT = @hinhthuc, NgayLap = @luc, TrangThai = 'DaTT'
+        where MaHD = @mahd;
 
-        update phiensudung
-        set giora = @luc, trangthai = 'DaDong', madk = @madk
-        where maphien = @maphien;
+        update PhienSuDung
+        set GioRa = @luc, TrangThai = 'DaDong', MaDK = @madk
+        where MaPhien = @maphien;
     commit;
 
-    select @mahd as mahd, @luc as luc;
+    select @mahd as MaHD, @luc as luc;
 end
 go
 

@@ -29,7 +29,9 @@ public class BookingsPage : AppPage
 
     List<Spot> allSpots = [];
     List<(int Id, string Name, decimal Price, int Capacity)> free = [];
-    ContentView formBox = new(), spotsBox = new(), durationBox = new();
+    List<Booking> conflicts = [];                                   // lịch đang chiếm chỗ trong khung giờ đã chọn (UPD1.2 A3)
+    List<(TimeSpan Start, int SpotId, string Name)> suggestions = []; // giờ trống gợi ý khi hết chỗ (UPD1.2 A5 P7)
+    ContentView formBox = new(), spotsBox = new(), durationBox = new(), suggestBox = new(), listBox = new();
     Label spotHint = new(), summary = new();
     string searchHint = "";
     Button save = new();
@@ -53,19 +55,27 @@ public class BookingsPage : AppPage
     {
         Title = L("Bookings", "Đặt chỗ");
         await Db.ExpireNoShowsAsync(); // UPD1.1 P1: lịch quá giờ giữ chỗ → không đến
-        (Open, Close) = await Db.OpeningHoursAsync();
+
+        // UPD1.2 A4: ba truy vấn độc lập chạy song song
+        var hoursTask = Db.OpeningHoursAsync();
+        var bookingsTask = Db.BookingsAsync(listDay);
+        var spotsTask = Db.SpotsAsync();
+        await Task.WhenAll(hoursTask, bookingsTask, spotsTask);
+        (Open, Close) = hoursTask.Result;
+        allSpots = spotsTask.Result;
+
         if (Preselect is { } p)
         {
             ResetForm();
             (rooms, spotId) = p;
+            people = rooms ? "" : "1"; // UPD1.2 A5 P10: đặt phòng thì hỏi số người trước
             Preselect = null;
         }
 
-        var bookings = await Db.BookingsAsync(listDay);
-        allSpots = await Db.SpotsAsync();
         formBox = new ContentView();
+        listBox = new ContentView { Content = ListCard(bookingsTask.Result) };
         await RenderFormAsync();
-        return new View[] { Columns((1.15, formBox), (1.6, ListCard(bookings))) };
+        return new View[] { Columns((1.15, formBox), (1.6, listBox)) };
     }
 
     void ResetForm()
@@ -75,8 +85,15 @@ public class BookingsPage : AppPage
         day = FirstDay();
         start = default;
         minutes = 60;
-        people = "1";
+        people = rooms ? "" : "1"; // UPD1.2 A5 P10: ghế luôn 1 người, phòng phải nhập số người
         phone = name = "";
+    }
+
+    /// UPD1.2 A4: đổi ngày xem lịch chỉ tải lại khung danh sách bên phải, không dựng lại cả trang.
+    async Task ShowListAsync()
+    {
+        try { listBox.Content = ListCard(await Db.BookingsAsync(listDay)); }
+        catch (Exception ex) { await Dialogs.AlertAsync(this, L("Not done", "Chưa thực hiện được"), Db.Describe(ex)); }
     }
 
     // =====================================================================
@@ -94,24 +111,48 @@ public class BookingsPage : AppPage
         if (!slots.Contains(start)) start = slots.Count > 0 ? slots[0] : Open;
         FitDuration();
 
-        // Loại chỗ + số người
+        // Loại chỗ + số người. UPD1.2 A5 P10: ghế chung = 1 người nên không hỏi; phòng thì hỏi số người trước
         var type = Theme.Segmented(L("Seat", "Chỗ ngồi"), L("Room", "Phòng nhóm"), !rooms,
-            async () => { rooms = false; spotId = null; await RenderFormAsync(); },
-            async () => { rooms = true; spotId = null; await RenderFormAsync(); });
+            async () => { rooms = false; spotId = null; people = "1"; await RenderFormAsync(); },
+            async () => { rooms = true; spotId = null; people = ""; await RenderFormAsync(); });
         type.HorizontalOptions = LayoutOptions.Start;
-        var count = new Entry { Text = people, Keyboard = Keyboard.Numeric, MaxLength = 3, Placeholder = "1" };
-        count.TextChanged += async (s, e) => { people = e.NewTextValue ?? ""; await RefreshSpotsAsync(); };
-        var peopleField = Theme.Field(L("People", "Số người"), count);
-        peopleField.WidthRequest = 140;
+        var count = new Entry { Text = people, Keyboard = Keyboard.Numeric, MaxLength = 3, Placeholder = L("e.g. 4", "VD: 4") };
+        count.TextChanged += async (s, e) => { people = e.NewTextValue ?? ""; await RefreshSpotsAsync(debounce: true); };
+        // UPD1.2 D: nút − / + cho màn hình cảm ứng, gõ số vẫn được
+        Button Step(string text, int delta)
+        {
+            var b = Theme.SmallButton(text, primary: false);
+            b.WidthRequest = 44;
+            SemanticProperties.SetDescription(b, delta > 0 ? L("One more person", "Thêm 1 người") : L("One less person", "Bớt 1 người"));
+            b.Clicked += (s, e) => count.Text = Math.Clamp((int.TryParse(count.Text, out var n) ? n : 0) + delta, 1, 99).ToString();
+            return b;
+        }
+        var peopleField = Theme.Field(L("People", "Số người"), count, new HorizontalStackLayout { Spacing = 8, Children = { Step("−", -1), Step("+", 1) } });
+        peopleField.WidthRequest = 230;
+        peopleField.HorizontalOptions = LayoutOptions.Start;
+        View typeRow = rooms ? new VerticalStackLayout { Spacing = 12, Children = { Labeled(L("Type", "Loại chỗ"), type), peopleField } } // UPD1.2 D: số người xuống dòng riêng vì có thêm nút − / +
+                             : Labeled(L("Type", "Loại chỗ"), new HorizontalStackLayout
+                               {
+                                   Spacing = 12,
+                                   Children = { type, BottomAligned(Theme.MutedLabel(L("1 person per seat", "Mỗi chỗ 1 người"), 12.5)) }
+                               });
 
-        // Ngày: nút nhanh hoặc chọn trên lịch
-        var today = Theme.Chip(L("Today", "Hôm nay"), day == DateTime.Today);
-        today.IsEnabled = Slots(DateTime.Today).Count > 0;
-        today.Clicked += async (s, e) => { day = DateTime.Today; await RenderFormAsync(); };
-        var tomorrow = Theme.Chip(L("Tomorrow", "Ngày mai"), day == DateTime.Today.AddDays(1));
-        tomorrow.Clicked += async (s, e) => { day = DateTime.Today.AddDays(1); await RenderFormAsync(); };
+        // UPD1.2 A2: hàng 7 nút ngày (bấm 1 lần chọn được), vẫn giữ ô chọn lịch cho ngày xa hơn
+        var days = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap };
+        for (int i = 0; i < 7; i++)
+        {
+            var d = DateTime.Today.AddDays(i);
+            var chip = Theme.Chip(DayLabel(d), day == d);
+            chip.Margin = new Thickness(0, 0, 6, 6);
+            chip.IsEnabled = Slots(d).Count > 0; // hôm nay đã hết giờ nhận đặt thì mờ
+            chip.Clicked += async (s, e) => { day = d; await RenderFormAsync(); };
+            days.Add(chip);
+        }
         var date = new DatePicker { MinimumDate = DateTime.Today, MaximumDate = DateTime.Today.AddDays(Db.MaxAdvanceDays), Date = day, Format = "dd/MM/yyyy" };
         date.DateSelected += async (s, e) => { day = date.Date ?? day; await RenderFormAsync(); };
+        var otherDay = Theme.Field(L($"Other day (up to {Db.MaxAdvanceDays} days ahead)", $"Ngày khác (tối đa {Db.MaxAdvanceDays} ngày)"), date);
+        otherDay.WidthRequest = 240;
+        otherDay.HorizontalOptions = LayoutOptions.Start;
 
         // Giờ bắt đầu + thời lượng
         var startPicker = new Picker
@@ -133,6 +174,7 @@ public class BookingsPage : AppPage
 
         // Sơ đồ chọn chỗ (vẽ trong RefreshSpotsAsync)
         spotsBox = new ContentView();
+        suggestBox = new ContentView(); // tạo mới mỗi lần vẽ form: gắn lại ô cũ vào form mới làm WinUI văng app
         spotHint = Theme.MutedLabel("", 12.5);
         var customer = new CustomerInput(phone, name, optional: false, (p, n) => { phone = p; name = n; });
 
@@ -140,7 +182,7 @@ public class BookingsPage : AppPage
         summary.FontFamily = Theme.FontSemiBold;
         save = Theme.PrimaryButton(editingId == null ? L("Book", "Đặt chỗ") : L("Save changes", "Lưu thay đổi"));
         save.IsEnabled = false;
-        save.Clicked += async (s, e) => await SaveAsync();
+        save.OnSave(async () => await SaveAsync());
         var buttons = new HorizontalStackLayout { Spacing = 10, Children = { save } };
         if (editingId != null)
         {
@@ -159,13 +201,13 @@ public class BookingsPage : AppPage
             Children =
             {
                 header,
-                Pair(Labeled(L("Type", "Loại chỗ"), type), peopleField),
-                Pair(Theme.Field(L("Date", "Ngày"), date), BottomAligned(new HorizontalStackLayout { Spacing = 6, Children = { today, tomorrow } })),
+                typeRow,
+                new VerticalStackLayout { Spacing = 6, Children = { Labeled(L("Date", "Ngày"), days), otherDay } },
                 Halves(Theme.Field(L("Start time", "Giờ bắt đầu"), startPicker), durationBox),
                 new VerticalStackLayout
                 {
                     Spacing = 10,
-                    Children = { Pair(Theme.FieldLabel(rooms ? L("Pick a room", "Chọn phòng") : L("Pick a seat", "Chọn chỗ")), SpotPicker.Legend()), spotsBox, spotHint }
+                    Children = { Pair(Theme.FieldLabel(rooms ? L("Pick a room", "Chọn phòng") : L("Pick a seat", "Chọn chỗ")), SpotPicker.Legend()), spotsBox, spotHint, suggestBox }
                 },
                 customer.View,
                 Theme.CardBox(summary, Theme.Soft, radius: 16, padding: new Thickness(16, 12)),
@@ -198,41 +240,112 @@ public class BookingsPage : AppPage
             minutes = options[endPicker.SelectedIndex];
             await RefreshSpotsAsync();
         };
-        durationBox.Content = Theme.Field(L("End time", "Giờ kết thúc"), endPicker);
+        // UPD1.2 A3: mỗi mục ghi cả giờ kết thúc và thời lượng sử dụng
+        durationBox.Content = Theme.Field(L("End time · duration", "Giờ kết thúc · thời lượng"), endPicker);
+    }
+
+    /// "T2 16/12" (VI) hoặc "Mon 16/12" (EN).
+    static string DayLabel(DateTime d)
+    {
+        var weekday = AppState.IsEnglish ? d.ToString("ddd", AppState.Culture)
+            : d.DayOfWeek == DayOfWeek.Sunday ? "CN" : $"T{(int)d.DayOfWeek + 1}";
+        return $"{weekday} {d:dd/MM}";
     }
 
     /// Lọc lại chỗ trống theo ngày, giờ, thời lượng, số người đang chọn.
-    async Task RefreshSpotsAsync()
+    /// debounce: chờ 300 ms ngừng gõ (ô số người) rồi mới hỏi database (UPD1.2 A4).
+    async Task RefreshSpotsAsync(bool debounce = false)
     {
         int version = ++searchVersion;
+        if (debounce)
+        {
+            await Task.Delay(300);
+            if (version != searchVersion) return;
+        }
         var found = new List<(int Id, string Name, decimal Price, int Capacity)>();
+        var busy = new List<Booking>();
+        var tips = new List<(TimeSpan Start, int SpotId, string Name)>();
         string hint = "";
+        bool searched = false;
 
         if (Slots(day).Count == 0) hint = L("No more booking times today, pick another day.", "Hôm nay đã hết giờ nhận đặt, hãy chọn ngày khác.");
-        else if (!int.TryParse(people, out var n) || n < 1) hint = L("Enter the number of people.", "Nhập số người.");
+        else if (!int.TryParse(people, out var n) || n < 1)
+            hint = rooms ? L("Enter the number of people first to see the rooms that fit.", "Nhập số người trước để xem phòng vừa đủ.")
+                         : L("Enter the number of people.", "Nhập số người.");
         else
         {
             try
             {
-                found = await Db.FreeSpotsAsync(rooms, day + start, day + End, n, editingId);
-                if (found.Count == 0) hint = L("Nothing is free for this time, try another time.", "Không còn chỗ phù hợp, hãy thử giờ khác.");
+                var freeTask = Db.FreeSpotsAsync(rooms, day + start, day + End, n, editingId);
+                var busyTask = Db.ConflictsAsync(rooms, day + start, day + End, editingId);
+                await Task.WhenAll(freeTask, busyTask);
+                found = freeTask.Result;
+                busy = busyTask.Result;
+                searched = true;
+                if (found.Count == 0)
+                {
+                    tips = await SuggestAsync(n);
+                    hint = tips.Count > 0
+                        ? L("Nothing is free for this time. Free times nearby:", "Giờ này hết chỗ phù hợp. Giờ trống gần đó:")
+                        : L("Nothing is free within 3 hours of this time, try another day.", "Trong 3 giờ quanh giờ này đều hết chỗ, hãy thử ngày khác.");
+                }
             }
             catch (Exception ex) { hint = Db.Describe(ex); }
         }
         if (version != searchVersion) return; // người dùng đã đổi tiếp, bỏ kết quả cũ
 
         free = found;
-        if (free.FindIndex(f => f.Id == spotId) < 0) spotId = null;
+        conflicts = busy;
+        suggestions = tips;
+        // Chỉ bỏ chỗ đang chọn khi đã tra xong; còn chờ nhập số người thì giữ phòng chọn sẵn từ Dashboard
+        if (searched && free.FindIndex(f => f.Id == spotId) < 0) spotId = null;
         // UPD1.1 P4: phòng nhóm chưa chọn thì chọn sẵn phòng nhỏ nhất vừa đủ (FreeSpotsAsync đã xếp theo sức chứa)
         if (rooms && spotId == null && free.Count > 0) spotId = free[0].Id;
         searchHint = hint;
         ShowSpots();
     }
 
+    /// UPD1.2 A5 P7: hết chỗ thì quét các mốc 30 phút trong ±3 giờ quanh giờ đã chọn (giữ nguyên thời lượng),
+    /// lấy tối đa 3 gợi ý gần giờ đã chọn nhất. Các mốc được tra song song.
+    async Task<List<(TimeSpan Start, int SpotId, string Name)>> SuggestAsync(int n)
+    {
+        var length = TimeSpan.FromMinutes(minutes);
+        var starts = new List<TimeSpan>();
+        for (int k = 1; k * Step <= 180; k++)
+            foreach (var s in new[] { start + TimeSpan.FromMinutes(k * Step), start - TimeSpan.FromMinutes(k * Step) })
+                if (s >= Open && s + length <= Close && day + s >= DateTime.Now) starts.Add(s);
+
+        var results = await Task.WhenAll(starts.Select(s => Db.FreeSpotsAsync(rooms, day + s, day + s + length, n, editingId)));
+        return starts.Zip(results)
+            .Where(x => x.Second.Count > 0)
+            .Take(3)
+            .Select(x => (x.First, x.Second[0].Id, x.Second[0].Name)) // phòng: nhỏ nhất vừa đủ đứng đầu
+            .ToList();
+    }
+
+    /// Dòng chữ dưới tên phòng trên sơ đồ: ai đang giữ phòng trong khung giờ đã chọn, hoặc vì sao không chọn được (UPD1.2 A3).
+    string? SpotDetail(Spot spot)
+    {
+        if (conflicts.FirstOrDefault(c => c.SpotId == spot.Id) is { } b) return $"{b.Customer} · {b.Start:HH:mm}–{b.End:HH:mm}";
+        if (int.TryParse(people, out var n) && spot.Capacity < n) return L($"Max {spot.Capacity} people", $"Tối đa {spot.Capacity} người");
+        if (spot.Status == SeatStatus.InUse && !free.Any(f => f.Id == spot.Id)) return SpotPicker.NowDetail(spot);
+        return null;
+    }
+
     void ShowSpots()
     {
         var shown = allSpots.Where(s => s.IsRoom == rooms).ToList();
-        spotsBox.Content = SpotPicker.Build(shown, free.Select(f => f.Id).ToHashSet(), spotId, id => { spotId = id; ShowSpots(); });
+        spotsBox.Content = SpotPicker.Build(shown, free.Select(f => f.Id).ToHashSet(), spotId, id => { spotId = id; ShowSpots(); }, SpotDetail);
+
+        var tips = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap };
+        foreach (var (tipStart, tipSpot, tipName) in suggestions)
+        {
+            var tip = Theme.SmallButton($"{tipName} · {tipStart:hh\\:mm}–{tipStart + TimeSpan.FromMinutes(minutes):hh\\:mm}", primary: false);
+            tip.Margin = new Thickness(0, 0, 8, 8);
+            tip.Clicked += async (s, e) => { start = tipStart; spotId = tipSpot; await RenderFormAsync(); };
+            tips.Add(tip);
+        }
+        suggestBox.Content = suggestions.Count > 0 ? tips : null;
 
         int i = free.FindIndex(f => f.Id == spotId);
         save.IsEnabled = i >= 0;
@@ -273,14 +386,14 @@ public class BookingsPage : AppPage
         catch (Exception ex)
         {
             save.IsEnabled = true; // giữ nguyên form để sửa
-            await DisplayAlertAsync(L("Not done", "Chưa thực hiện được"), Db.Describe(ex), "OK");
+            await Dialogs.AlertAsync(this, L("Not done", "Chưa thực hiện được"), Db.Describe(ex));
             return;
         }
         var done = summary.Text;
         listDay = day;
         ResetForm();
+        NextToast = L("Booking saved: ", "Đã lưu lịch: ") + done; // UPD1.2 D: thông báo tự tắt
         await ReloadAsync();
-        await DisplayAlertAsync(L("Saved", "Đã lưu"), done, "OK");
     }
 
     async Task EditAsync(Booking booking)
@@ -303,11 +416,11 @@ public class BookingsPage : AppPage
     View ListCard(List<Booking> bookings)
     {
         var today = Theme.Chip(L("Today", "Hôm nay"), listDay == DateTime.Today);
-        today.Clicked += async (s, e) => { listDay = DateTime.Today; await ReloadAsync(); };
+        today.Clicked += async (s, e) => { listDay = DateTime.Today; await ShowListAsync(); };
         var tomorrow = Theme.Chip(L("Tomorrow", "Ngày mai"), listDay == DateTime.Today.AddDays(1));
-        tomorrow.Clicked += async (s, e) => { listDay = DateTime.Today.AddDays(1); await ReloadAsync(); };
+        tomorrow.Clicked += async (s, e) => { listDay = DateTime.Today.AddDays(1); await ShowListAsync(); };
         var date = new DatePicker { Date = listDay, Format = "dd/MM/yyyy" };
-        date.DateSelected += async (s, e) => { listDay = date.Date ?? DateTime.Today; await ReloadAsync(); };
+        date.DateSelected += async (s, e) => { listDay = date.Date ?? DateTime.Today; await ShowListAsync(); };
         var dateField = Theme.Field(L("Other day", "Ngày khác"), date);
         dateField.WidthRequest = 190;
 
@@ -379,15 +492,15 @@ public class BookingsPage : AppPage
         if (booking.State == "DaDat")
         {
             var checkIn = Theme.SmallButton("Check-in", primary: true);
-            checkIn.Clicked += async (s, e) => await ConfirmCheckInAsync(booking.Id, $"{what} · {booking.Customer}");
+            checkIn.OnSave(async () => await ConfirmCheckInAsync(booking.Id, $"{what} · {booking.Customer}"), L("Checking in…", "Đang check-in…"));
             var edit = Theme.SmallButton(L("Reschedule", "Đổi lịch"), primary: false);
             edit.Clicked += async (s, e) => await EditAsync(booking);
             var cancel = Theme.SmallButton(L("Cancel", "Hủy"), primary: false);
-            cancel.Clicked += async (s, e) =>
+            cancel.OnSave(async () =>
             {
                 if (editingId == booking.Id) ResetForm();
                 await ConfirmCancelAsync(booking.Id, $"{what} · {booking.Customer}");
-            };
+            }, L("Cancelling…", "Đang hủy…"));
             actions.Children.Add(checkIn);
             actions.Children.Add(edit);
             actions.Children.Add(cancel);

@@ -112,6 +112,11 @@ try {
         Invoke-SqlFile $connection 'lenhcosodulieu.sql'
         Write-Host '  Da cap nhat thu tuc Check-out & thanh toan (UPD1.1)'
     }
+    # Ban cap nhat UPD1.2: chay lai bao nhieu lan cung duoc
+    if (Test-Path (Join-Path $schema.DirectoryName 'upd1_2.sql')) {
+        Invoke-SqlFile $connection 'upd1_2.sql'
+        Write-Host '  Da cap nhat ban UPD1.2 (phong nhom, thuc don, don quay, gia han, PIN quay, nhan vien & ca, goi, khuyen mai)'
+    }
 } catch {
     Stop-WithHelp ('Chay script bi loi: ' + $_.Exception.InnerException.Message)
 } finally {
@@ -120,6 +125,7 @@ try {
 
 Write-Host ''
 Write-Host '  XONG! Mo app va dang nhap bang tai khoan dung thu:' -ForegroundColor Green
-Write-Host '    Chu quan : chuquan  / owner@123'
+Write-Host '    Quan ly  : chuquan  / owner@123'
 Write-Host '    Nhan vien: nhanvien / staff@123'
+Write-Host '    PIN quay : nhan vien 1234, quan ly 9999 (doi o trang Nhan vien & ca)'
 Write-Host ''

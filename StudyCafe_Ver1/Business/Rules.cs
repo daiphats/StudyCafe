@@ -1,0 +1,40 @@
+using System.Text.RegularExpressions;
+
+namespace StudyCafe_Ver1;
+
+/// <summary>
+/// Các luật thuần C# (không đụng giao diện, không đụng database) để kiểm tra được bằng checks/RulesCheck.
+/// </summary>
+public static class Rules
+{
+    /// Số nguyên gõ liền (số lượng, phần trăm): chỉ chữ số, tối đa 9. Có dấu chấm / phẩy thì sai, không âm thầm bỏ dấu.
+    public static long? Whole(string? text)
+    {
+        var t = (text ?? "").Trim();
+        return Regex.IsMatch(t, @"^[0-9]{1,9}$") ? long.Parse(t) : null;
+    }
+
+    /// Số tiền (đồng): gõ liền hoặc tách nghìn đúng nhóm ("20000", "20.000", "1,250,000"), tối đa 12 chữ số.
+    public static long? Money(string? text)
+    {
+        var t = (text ?? "").Trim();
+        if (!Regex.IsMatch(t, @"^([0-9]+|[0-9]{1,3}(\.[0-9]{3})+|[0-9]{1,3}(,[0-9]{3})+)$")) return null;
+        var digits = t.Replace(".", "").Replace(",", "");
+        return digits.Length <= 12 ? long.Parse(digits) : null;
+    }
+
+    /// Trừ voucher hay khuyến mãi tự động: choice là nút người bán đã bấm (null = lấy bên giảm nhiều hơn).
+    /// Khuyến mãi hết giờ thì lựa chọn cũ hết nghĩa; giảm 0đ thì không dùng mã để mã còn nguyên.
+    public static bool PickVoucher(decimal voucher, decimal promo, bool? choice) =>
+        voucher > 0 && (promo <= 0 || (choice ?? voucher > promo));
+
+    /// Giỏ giữ món từ lúc bấm: lấy lại giá theo thực đơn mới, bỏ món đã ngừng bán. Trả tên các món bị bỏ.
+    public static List<string> RefreshCart(List<CartLine> cart, IReadOnlyList<Dish> menu)
+    {
+        var byId = menu.ToDictionary(d => d.Id);
+        var gone = cart.Where(c => !byId.ContainsKey(c.Dish.Id)).Select(c => c.Dish.Name).Distinct().ToList();
+        cart.RemoveAll(c => !byId.ContainsKey(c.Dish.Id));
+        foreach (var line in cart) line.Dish = byId[line.Dish.Id];
+        return gone;
+    }
+}

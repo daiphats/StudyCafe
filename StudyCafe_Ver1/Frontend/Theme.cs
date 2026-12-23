@@ -81,7 +81,7 @@ public static class Theme
         TextColor = Text
     };
 
-    public static Label MutedLabel(string text, double size = 13) => new()
+    public static Label MutedLabel(string text, double size = 14) => new()
     {
         Text = text,
         FontFamily = FontRegular,
@@ -95,7 +95,7 @@ public static class Theme
     {
         Text = text,
         FontFamily = FontSemiBold,
-        FontSize = 12.5,
+        FontSize = 14,
         TextColor = Text
     };
 
@@ -124,7 +124,7 @@ public static class Theme
             StrokeThickness = 1.2,
             StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(14) },
             Padding = new Thickness(8, 2, 4, 2),
-            MinimumHeightRequest = 46,
+            MinimumHeightRequest = 52,
             Content = inner
         };
         input.Focused += (s, e) => box.Stroke = new SolidColorBrush(Accent);
@@ -136,7 +136,7 @@ public static class Theme
     /// Nút lựa chọn dạng viên thuốc (Hôm nay / Ngày mai, 1h / 2h...). active = đang chọn.
     public static Button Chip(string text, bool active)
     {
-        var b = BaseButton(text, 13, 40, 20, new Thickness(16, 0));
+        var b = BaseButton(text, 14, 48, 24, new Thickness(16, 0));
         b.BackgroundColor = active ? Accent : Bg;
         b.TextColor = active ? Colors.White : Text;
         return b;
@@ -169,7 +169,7 @@ public static class Theme
     /// Nút chính: nền xanh, chữ trắng.
     public static Button PrimaryButton(string text)
     {
-        var b = BaseButton(text, 14, 44, 22, new Thickness(20, 0));
+        var b = BaseButton(text, 15, 52, 26, new Thickness(22, 0));
         b.BackgroundColor = Accent;
         b.TextColor = Colors.White;
         return b;
@@ -178,7 +178,7 @@ public static class Theme
     /// Nút phụ: nền trong suốt, có viền.
     public static Button OutlineButton(string text)
     {
-        var b = BaseButton(text, 14, 44, 22, new Thickness(20, 0));
+        var b = BaseButton(text, 15, 52, 26, new Thickness(22, 0));
         b.BackgroundColor = Colors.Transparent;
         b.BorderColor = Line;
         b.BorderWidth = 1;
@@ -189,7 +189,7 @@ public static class Theme
     /// Nút trên menu ngang. active = trang đang mở.
     public static Button NavButton(string text, bool active)
     {
-        var b = BaseButton(text, 14, 38, 19, new Thickness(16, 0));
+        var b = BaseButton(text, 14, 44, 22, new Thickness(16, 0));
         b.FontFamily = FontRegular;
         b.BackgroundColor = active ? Accent : Colors.Transparent;
         b.TextColor = active ? Colors.White : Text;
@@ -199,8 +199,11 @@ public static class Theme
     /// Nút nhỏ trong thẻ (Xem, Xếp chỗ, Gia hạn...).
     public static Button SmallButton(string text, bool primary)
     {
-        var b = BaseButton(text, 12, 32, 16, new Thickness(12, 0));
-        b.BackgroundColor = primary ? Accent : Colors.White;
+        var b = BaseButton(text, 14, 44, 22, new Thickness(14, 0));
+        b.MinimumWidthRequest = 44;
+        b.BackgroundColor = primary ? Accent : Theme.Bg;
+        b.BorderColor = Line;
+        b.BorderWidth = primary ? 0 : 1;
         b.TextColor = primary ? Colors.White : Text;
         return b;
     }
@@ -208,7 +211,7 @@ public static class Theme
     /// Nút dạng chữ (link) màu xanh.
     public static Button LinkButton(string text)
     {
-        var b = BaseButton(text, 13, 32, 0, new Thickness(0));
+        var b = BaseButton(text, 14, 44, 0, new Thickness(4, 0));
         b.BackgroundColor = Colors.Transparent;
         b.TextColor = Accent;
         return b;
@@ -237,7 +240,7 @@ public static class Theme
     {
         Button Make(string text, bool active, Action onClick)
         {
-            var b = BaseButton(text, 12, 32, 16, new Thickness(14, 0));
+            var b = BaseButton(text, 14, 44, 22, new Thickness(16, 0));
             b.BackgroundColor = active ? Accent : Colors.Transparent;
             b.TextColor = active ? Colors.White : MutedColor;
             b.Clicked += (s, e) => onClick();
@@ -248,7 +251,7 @@ public static class Theme
         {
             BackgroundColor = Bg,
             StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(19) },
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(25) },
             Padding = new Thickness(3),
             VerticalOptions = LayoutOptions.Center,
             Content = new HorizontalStackLayout
@@ -266,7 +269,7 @@ public static class Theme
         StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(12) },
         Padding = new Thickness(10, 4),
         HorizontalOptions = LayoutOptions.Start,
-        Content = new Label { Text = text, FontFamily = FontSemiBold, FontSize = 12, TextColor = textColor }
+        Content = new Label { Text = text, FontFamily = FontSemiBold, FontSize = 13, TextColor = textColor }
     };
 
     // ===== ICON =====
@@ -358,6 +361,51 @@ public static class Theme
         Grid.SetColumnSpan(track, 2);
         grid.Add(new BoxView { Color = Accent, CornerRadius = height / 2 }, 0, 0);
         return grid;
+    }
+
+
+    // ===== LƯỚI CHIP =====
+    /// Lưới chip cột đều. Không dùng FlexLayout tự xuống dòng: trên Windows nó đo sai chiều cao, để lại khoảng trống lớn.
+    public static Grid ChipRow(int columns)
+    {
+        var grid = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
+        for (int c = 0; c < columns; c++) grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        return grid;
+    }
+
+    /// Đặt chip vào ô kế tiếp của lưới, hết cột thì sang hàng mới.
+    public static void Place(Grid grid, View chip)
+    {
+        int i = grid.Children.Count, columns = grid.ColumnDefinitions.Count;
+        if (i % columns == 0) grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        grid.Add(chip, i % columns, i / columns);
+    }
+    // ===== UPD1.2 D: TRẠNG THÁI RỖNG, ĐANG LƯU =====
+    /// Danh sách rỗng: biểu tượng + câu hướng dẫn bước tiếp theo. size giữ để thay thẳng cho MutedLabel(text, size).
+    public static View EmptyState(string text, double size = 14)
+    {
+        var label = MutedLabel(text, Math.Max(size, 14));
+        label.VerticalOptions = LayoutOptions.Center;
+        label.LineBreakMode = LineBreakMode.WordWrap;
+        var row = new Grid { ColumnSpacing = 10, Padding = new Thickness(0, 6), ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) } };
+        row.Add(Icon(Icons.Leaf, PlaceholderIcon, 22), 0, 0);
+        row.Add(label, 1, 0);
+        return row;
+    }
+
+    /// Nút ghi dữ liệu: trong lúc chạy thì mờ đi, đổi chữ thành "Đang lưu…" và không bấm lại được (chống bấm hai lần).
+    public static void OnSave(this Button button, Func<Task> work, string? busyText = null)
+    {
+        button.Clicked += async (s, e) =>
+        {
+            if (!button.IsEnabled) return;
+            var text = button.Text;
+            button.IsEnabled = false;
+            button.Opacity = 0.6;
+            button.Text = busyText ?? AppState.L("Saving…", "Đang lưu…");
+            try { await work(); }
+            finally { button.Text = text; button.IsEnabled = true; button.Opacity = 1; }
+        };
     }
 
     // ===== BẤM VÀO MỘT VIEW BẤT KỲ =====

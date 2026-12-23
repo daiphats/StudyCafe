@@ -11,7 +11,9 @@ public static class SpotPicker
     static string L(string en, string vi) => AppState.L(en, vi);
 
     /// spots: cùng một loại (chỗ ngồi hoặc phòng). free: mã các chỗ chọn được.
-    public static View Build(IReadOnlyList<Spot> spots, ISet<int> free, int? selected, Action<int> onPick)
+    /// detail: dòng chữ thêm cho ô phòng, ví dụ người đặt + giờ (UPD1.2 A3). null = không có.
+    public static View Build(IReadOnlyList<Spot> spots, ISet<int> free, int? selected, Action<int> onPick,
+                             Func<Spot, string?>? detail = null)
     {
         bool rooms = spots.Count > 0 && spots[0].IsRoom;
         int columns = rooms ? 3 : 10;
@@ -20,29 +22,33 @@ public static class SpotPicker
         for (int i = 0; i < spots.Count; i++)
         {
             if (i % columns == 0) grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            grid.Add(Cell(spots[i], free.Contains(spots[i].Id), spots[i].Id == selected, onPick), i % columns, i / columns);
+            grid.Add(Cell(spots[i], free.Contains(spots[i].Id), spots[i].Id == selected, onPick, detail?.Invoke(spots[i])), i % columns, i / columns);
         }
         return grid;
     }
 
-    static View Cell(Spot spot, bool isFree, bool isSelected, Action<int> onPick)
+    static View Cell(Spot spot, bool isFree, bool isSelected, Action<int> onPick, string? detail)
     {
         var (bg, fg, stroke) = isSelected ? (Theme.Accent, Colors.White, Theme.Accent)
             : isFree ? (Colors.White, Theme.Text, Theme.Line)
             : (Theme.Track, Theme.MutedColor, Theme.Track);
 
-        var text = new VerticalStackLayout { HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
-        text.Add(new Label { Text = spot.Name, FontFamily = Theme.FontSemiBold, FontSize = spot.IsRoom ? 14 : 12, TextColor = fg, HorizontalTextAlignment = TextAlignment.Center });
+        var state = isSelected ? L("selected", "đang chọn") : isFree ? L("free", "trống") : L("not available", "không trống");
+        var text = new VerticalStackLayout { Spacing = 2, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+        text.Add(new Label { Text = spot.Name, FontFamily = Theme.FontSemiBold, FontSize = spot.IsRoom ? 15 : 12, TextColor = fg, HorizontalTextAlignment = TextAlignment.Center });
         if (spot.IsRoom)
-            text.Add(new Label
-            {
-                Text = $"{spot.Capacity} {L("people", "người")} · {AppState.Money(spot.PricePerHour)}{L("/h", "/giờ")}",
-                FontFamily = Theme.FontRegular, FontSize = 11.5, TextColor = fg, HorizontalTextAlignment = TextAlignment.Center
-            });
+        {
+            // UPD1.2 A3: ô phòng to, đủ tên, sức chứa, giá, trạng thái, người đặt + giờ
+            text.Add(SmallText($"{spot.Capacity} {L("people", "người")} · {AppState.Money(spot.PricePerHour)}{L("/h", "/giờ")}", fg));
+            text.Add(SmallText(char.ToUpper(state[0]) + state[1..], fg, bold: true));
+            if (!string.IsNullOrEmpty(detail)) text.Add(SmallText(detail, fg));
+        }
 
         var cell = new Border
         {
-            HeightRequest = spot.IsRoom ? 58 : 36,
+            MinimumHeightRequest = spot.IsRoom ? 96 : 36,
+            HeightRequest = spot.IsRoom ? -1 : 36,
+            Padding = spot.IsRoom ? new Thickness(8, 6) : 0,
             BackgroundColor = bg,
             Stroke = new SolidColorBrush(stroke),
             StrokeThickness = 1,
@@ -50,12 +56,34 @@ public static class SpotPicker
             Opacity = isFree || isSelected ? 1 : 0.6,
             Content = text
         };
-        var state = isSelected ? L("selected", "đang chọn") : isFree ? L("free", "trống") : L("not available", "không trống");
-        ToolTipProperties.SetText(cell, $"{spot.Name} · {state}");
-        SemanticProperties.SetDescription(cell, $"{spot.Name} · {state}");
+        var tip = detail == null ? $"{spot.Name} · {state}" : $"{spot.Name} · {state} · {detail}";
+        ToolTipProperties.SetText(cell, tip);
+        SemanticProperties.SetDescription(cell, tip);
         if (isFree) Theme.OnTap(cell, () => onPick(spot.Id));
         return cell;
     }
+
+    /// Ai đang ngồi / ai đặt kế tiếp trong hôm nay, kèm giờ. Dùng cho ô phòng ở Dashboard và hộp Check-in (UPD1.2 A3).
+    public static string? NowDetail(Spot spot)
+    {
+        if (spot.Status == SeatStatus.InUse)
+        {
+            var who = spot.Occupant ?? L("Walk-in", "Khách vãng lai");
+            if (spot.Since is not { } since) return who;
+            return spot.Until is { } until ? $"{who} · {since:HH:mm}–{until:HH:mm}" : $"{who} · {L("since", "từ")} {since:HH:mm}";
+        }
+        return spot.Next is { } next ? $"{next.Customer} · {next.Start:HH:mm}–{next.End:HH:mm}" : null;
+    }
+
+    static Label SmallText(string text, Color color, bool bold = false) => new()
+    {
+        Text = text,
+        FontFamily = bold ? Theme.FontSemiBold : Theme.FontRegular,
+        FontSize = 12,
+        TextColor = color,
+        HorizontalTextAlignment = TextAlignment.Center,
+        LineBreakMode = LineBreakMode.TailTruncation
+    };
 
     /// Chú thích màu của sơ đồ chọn chỗ.
     public static View Legend() => new HorizontalStackLayout
@@ -88,7 +116,8 @@ public static class SpotPicker
 }
 
 /// <summary>
-/// SĐT + họ tên khách. Gõ đủ số thì tự tìm khách: khách cũ hiện tên, khách mới mới hiện ô nhập họ tên.
+/// Họ tên + SĐT khách (UPD1.2 A1: luôn hiện cả hai ô, tên ở trên, SĐT ở dưới).
+/// Gõ đủ SĐT thì tự tìm khách: khách cũ thì tự điền tên (khi ô tên đang trống) và hiện "Khách cũ"; khách mới giữ tên đã gõ.
 /// </summary>
 public class CustomerInput
 {
@@ -96,10 +125,10 @@ public class CustomerInput
 
     readonly Entry phone = new() { Keyboard = Keyboard.Telephone, MaxLength = 15 };
     readonly Entry name = new() { MaxLength = 100 };
-    readonly View nameField;
     readonly Label status = Theme.MutedLabel("", 12.5);
     readonly bool optional;
     int version;
+    string? autoFilled; // tên vừa tự điền: đổi sang SĐT của khách khác thì được thay, tên do người dùng gõ thì giữ
 
     public View View { get; }
     public string Phone => (phone.Text ?? "").Trim();
@@ -114,16 +143,16 @@ public class CustomerInput
         name.Text = initialName;
         name.Placeholder = L("e.g. Nguyen Van An", "VD: Nguyễn Văn An");
 
-        nameField = Theme.Field(L("Customer name", "Họ tên khách"), name);
+        var nameLabel = optional ? L("Customer name (optional)", "Họ tên khách (không bắt buộc)") : L("Customer name", "Họ tên khách");
         var phoneLabel = optional ? L("Customer phone (optional)", "SĐT khách (không bắt buộc)") : L("Customer phone", "SĐT khách");
-        View = new VerticalStackLayout { Spacing = 8, Children = { Theme.Field(phoneLabel, phone), status, nameField } };
+        View = new VerticalStackLayout { Spacing = 8, Children = { Theme.Field(nameLabel, name), Theme.Field(phoneLabel, phone), status } };
 
-        phone.TextChanged += async (s, e) => { changed?.Invoke(Phone, Name); await LookupAsync(); };
+        phone.TextChanged += async (s, e) => { changed?.Invoke(Phone, Name); await LookupAsync(debounce: true); };
         name.TextChanged += (s, e) => changed?.Invoke(Phone, Name);
-        _ = LookupAsync();
+        _ = LookupAsync(debounce: false);
     }
 
-    async Task LookupAsync()
+    async Task LookupAsync(bool debounce)
     {
         int current = ++version;
         string value = Phone;
@@ -132,6 +161,12 @@ public class CustomerInput
         bool lookupFailed = false;
         if (valid)
         {
+            // UPD1.2 A4: chờ 300 ms ngừng gõ rồi mới hỏi database, tránh mỗi phím một truy vấn
+            if (debounce)
+            {
+                await Task.Delay(300);
+                if (current != version) return;
+            }
             try
             {
                 found = await Db.FindCustomerAsync(value);
@@ -145,10 +180,9 @@ public class CustomerInput
         if (current != version) return; // người dùng đã gõ tiếp
 
         status.TextColor = Theme.MutedColor;
-        nameField.IsVisible = false;
         if (value.Length == 0)
         {
-            status.Text = optional ? L("Leave empty for a walk-in customer.", "Để trống nếu là khách vãng lai.")
+            status.Text = optional ? L("Leave both empty for a walk-in customer.", "Để trống cả hai nếu là khách vãng lai.")
                                    : L("Type the phone number to find the customer.", "Nhập SĐT để tìm khách.");
         }
         else if (!valid)
@@ -159,17 +193,23 @@ public class CustomerInput
         {
             status.Text = L("Can't check customer right now. Enter a name if new.", "Tạm thời chưa tra được khách. Nhập họ tên nếu là khách mới.");
             status.TextColor = Theme.OwnerText;
-            nameField.IsVisible = true;
         }
         else if (found != null)
         {
+            if (Name.Length == 0 || Name == autoFilled)
+            {
+                autoFilled = found;
+                name.Text = found;
+            }
             status.Text = L($"Returning customer: {found}", $"Khách cũ: {found}");
             status.TextColor = Theme.Accent;
         }
         else
         {
-            status.Text = L("New customer, please enter a name.", "Khách mới, hãy nhập họ tên.");
-            nameField.IsVisible = true;
+            if (Name == autoFilled) name.Text = ""; // tên tự điền của khách trước không thuộc SĐT mới
+            autoFilled = null;
+            status.Text = Name.Length == 0 ? L("New customer, please enter a name.", "Khách mới, hãy nhập họ tên.")
+                                           : L("New customer, the name above will be saved.", "Khách mới, sẽ lưu tên ở trên.");
         }
     }
 }

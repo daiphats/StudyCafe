@@ -10,6 +10,14 @@ public partial class AppShell : Shell
         AddPage("TongQuan", typeof(DashboardPage));
         AddPage("Bookings", typeof(BookingsPage));
         AddPage("Order", typeof(OrderPage));
+        AddPage("Customers", typeof(CustomersPage));
+        // UPD1.2 C4: trang chủ quán
+        AddPage("Staff", typeof(StaffPage));
+        AddPage("Reports", typeof(ReportsPage));
+        AddPage("MenuAdmin", typeof(MenuAdminPage));
+        AddPage("Promos", typeof(PromosPage));
+        AddPage("Orders", typeof(OrdersAdminPage));
+        AddPage("ShiftCash", typeof(ShiftCashPage));
 
         // TODO [Điều hướng]: thêm các trang khác ở đây và trong AppPage.OnNavigate
     }
