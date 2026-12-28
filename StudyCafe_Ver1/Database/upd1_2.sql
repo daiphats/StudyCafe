@@ -425,6 +425,7 @@ go
      50028 đã vào ca, chưa tan ca             50029 chưa vào ca nên chưa tan ca được
      50030 số điện thoại đã có khách khác     50031 tên đăng nhập đã có
      50032 không tự ngừng tài khoản của mình  50033 dữ liệu nhập không hợp lệ
+     50039 mật khẩu đang bị khóa (sai 5 lần)
    ===================================================================================================== */
 
 -- c1: PIN quầy
@@ -432,6 +433,10 @@ if col_length('NhanVien', 'PinHash') is null alter table NhanVien add PinHash va
 if col_length('NhanVien', 'SoLanSaiPin') is null
     alter table NhanVien add SoLanSaiPin int not null constraint df_nhanvien_saipin default 0;
 if col_length('NhanVien', 'KhoaPinDen') is null alter table NhanVien add KhoaPinDen datetime2(0) null;
+-- khóa tạm khi sai mật khẩu, bộ đếm riêng với PIN
+if col_length('NhanVien', 'SoLanSaiMK') is null
+    alter table NhanVien add SoLanSaiMK int not null constraint df_nhanvien_saimk default 0;
+if col_length('NhanVien', 'KhoaMKDen') is null alter table NhanVien add KhoaMKDen datetime2(0) null;
 go
 -- PIN dùng thử (đổi trước khi dùng thật): nhân viên 1234, chủ quán 9999. Băm PBKDF2 như mật khẩu.
 update NhanVien set PinHash = '100000.zULsh22x7FIul4eUJ9ggtw==.gDkvr1PJ/p+KQkXCdt8wbws0GzHFl0yyCipI/vZpxsU='
@@ -457,6 +462,28 @@ begin
         update NhanVien
         set SoLanSaiPin = case when @sai >= 5 then 0 else @sai end,
             KhoaPinDen = case when @sai >= 5 then dateadd(minute, 1, @now) else null end
+        where MaNV = @MaNV;
+    commit;
+    select @sai as SoLanSai;
+end
+go
+
+-- ghi nhận kết quả nhập mật khẩu, cùng luật với sp_ghinhanpin
+create or alter procedure sp_ghinhanmatkhau @MaNV int, @dung bit
+as
+begin
+    set nocount on;
+    set xact_abort on;
+    declare @khoa datetime2(0), @sai int, @now datetime2(0) = sysdatetime();
+    begin tran;
+        select @khoa = KhoaMKDen, @sai = SoLanSaiMK
+        from NhanVien with (updlock, holdlock) where MaNV = @MaNV and TrangThai = 1;
+        if @sai is null throw 50033, 'nhanvien', 1;
+        if @khoa > @now throw 50039, 'khoamatkhau', 1;
+        if @dung = 1 set @sai = 0 else set @sai = @sai + 1;
+        update NhanVien
+        set SoLanSaiMK = case when @sai >= 5 then 0 else @sai end,
+            KhoaMKDen = case when @sai >= 5 then dateadd(minute, 1, @now) else null end
         where MaNV = @MaNV;
     commit;
     select @sai as SoLanSai;
@@ -570,7 +597,10 @@ begin
         begin
             update NhanVien
             set MaVaiTro = @MaVaiTro, HoTen = ltrim(rtrim(@HoTen)), SDT = nullif(@SDT, ''),
-                TenDangNhap = ltrim(rtrim(@TenDangNhap)), MatKhauHash = isnull(@MatKhauHash, MatKhauHash), TrangThai = @TrangThai
+                TenDangNhap = ltrim(rtrim(@TenDangNhap)), MatKhauHash = isnull(@MatKhauHash, MatKhauHash), TrangThai = @TrangThai,
+                -- đặt mật khẩu mới thì mở khóa luôn
+                SoLanSaiMK = case when @MatKhauHash is null then SoLanSaiMK else 0 end,
+                KhoaMKDen = case when @MatKhauHash is null then KhoaMKDen end
             where MaNV = @MaNV;
             if @@rowcount = 0 throw 50033, 'nhanvien', 1;
         end
