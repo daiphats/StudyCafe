@@ -36,6 +36,10 @@ public static class Db
         return false;
     }
 
+    /// Kiểm tra lỗi 50041 (nhân viên đang đăng nhập đã bị quản lý ngừng hoạt động).
+    public static bool IsStaffDisabledError(Exception ex) =>
+        ex is SqlException sql && sql.Number == 50041;
+
     /// <summary>
     /// Dịch mã lỗi SQL Server (50001–50019 khai báo trong schema.sql và lenhcosodulieu.sql)
     /// sang thông báo song ngữ dễ hiểu để hiển thị ở Lớp 3 (UI).
@@ -89,6 +93,9 @@ public static class Db
         50037 => AppState.L("Shift cash is already closed for this person on that day, so their shifts cannot be changed.", "Ngày này đã chốt tiền của người đó, không đổi phân ca được."),
         50038 => AppState.L("The cash to hand in has changed since this page was opened. Check the new amount, then close again.", "Số tiền phải thu đã đổi từ lúc mở trang. Hãy xem lại số mới rồi chốt."),
         50039 => AppState.L("Too many wrong passwords. Try again in 1 minute.", "Nhập sai mật khẩu quá 5 lần. Thử lại sau 1 phút."),
+        50040 => AppState.L("Bookings must be within opening hours.", "Khung giờ đặt phải nằm trong giờ mở cửa."),
+        50041 => AppState.L("Your account has been deactivated. The counter will now lock so another staff member can sign in.",
+                            "Tài khoản của bạn đã ngừng hoạt động. Quầy sẽ khóa lại để nhân viên khác đăng nhập."),
         // UPD1.2 D: lỗi không lường trước: nói phải làm gì, không hiện câu lỗi kỹ thuật (câu gốc ghi ra cửa sổ Output khi chạy Debug)
         -1 or 2 or 53 or 258 or 4060 or 18456 or 233 or 10054 or 10060 or 11001 => AppState.L(
             "Can't reach the database. Check that SQL Server is running (or run TaoDatabase.bat), then try again.",
@@ -234,8 +241,9 @@ public static class Db
                             AND ((d.TrangThai = 'DaDat' AND SYSDATETIME() <= DATEADD(MINUTE, 15, d.GioBD))
                                  OR EXISTS (SELECT 1 FROM PhienSuDung p WHERE p.MaDat = d.MaDat AND p.TrangThai = 'DangDung'))
                             AND @bd < d.GioKT AND @kt > d.GioBD)
-          AND NOT (@bd < DATEADD(MINUTE, 30, SYSDATETIME())
-                   AND EXISTS (SELECT 1 FROM PhienSuDung p WHERE p.MaCho = c.MaCho AND p.TrangThai = 'DangDung'))
+          AND NOT EXISTS (SELECT 1 FROM PhienSuDung p
+                          WHERE p.MaCho = c.MaCho AND p.TrangThai = 'DangDung'
+                            AND (@bd < DATEADD(MINUTE, 30, SYSDATETIME()) OR @bd < p.GioDuKienRa))
         ORDER BY c.SoNguoiToiDa, c.GiaGio, c.MaCho -- phòng nhỏ nhất vừa đủ đứng đầu (UPD1.1 P4)
         """,
         r => (r.GetInt32(0), r.GetString(1), r.GetDecimal(2), r.GetInt32(3)),
@@ -385,6 +393,11 @@ public static class Db
     public static Task AddToBillAsync(int sessionId, IReadOnlyList<CartLine> cart) =>
         db.RunInTransactionAsync(async (connection, transaction) =>
         {
+            await db.ExecuteNonQueryInTranAsync(
+                connection, transaction,
+                "EXEC sp_kiemtranhanvien @nv",
+                ("@nv", AppState.StaffId));
+
             var billId = await db.ExecuteScalarInTranAsync(
                 connection, transaction,
                 "SELECT MaHD FROM HoaDon WITH (UPDLOCK) WHERE MaPhien = @p AND TrangThai = 'Mo'",

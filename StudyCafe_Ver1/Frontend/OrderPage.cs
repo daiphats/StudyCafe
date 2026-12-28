@@ -457,6 +457,7 @@ public class OrderPage : AppPage
             catch (Exception ex)
             {
                 await Dialogs.AlertAsync(this, L("Not done", "Chưa thực hiện được"), Db.Describe(ex));
+                if (await AppPage.HandleStaffDisabledAsync(ex)) return;
                 if (voucher.Code is { } applied) await VoucherBox.CheckAsync(voucher, applied, total); // mã có thể vừa bị dùng
             }
             await ReloadAsync();

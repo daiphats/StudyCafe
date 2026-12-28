@@ -92,6 +92,15 @@ public abstract class AppPage : ContentPage
         Dispatcher.StartTimer(TimeSpan.FromSeconds(2.5), () => { layer.Remove(toast); return false; });
     }
 
+    /// Nếu lỗi là 50041 (nhân viên đang đăng nhập đã ngừng hoạt động) thì đóng modal (nếu có) và khóa quầy.
+    public static async Task<bool> HandleStaffDisabledAsync(Exception ex, Page? modal = null)
+    {
+        if (!Db.IsStaffDisabledError(ex)) return false;
+        if (modal != null) await modal.Navigation.PopModalAsync(false);
+        if (Application.Current is App app) await app.LockAsync();
+        return true;
+    }
+
     /// Chạy một thao tác ghi database; lỗi thì báo, xong thì tải lại trang và hiện thông báo ngắn done (mặc định "Đã lưu").
     protected async Task<bool> TryAsync(Func<Task> action, string? done = null)
     {
@@ -101,6 +110,7 @@ public abstract class AppPage : ContentPage
         {
             ok = false;
             await Dialogs.AlertAsync(this, L("Not done", "Chưa thực hiện được"), Db.Describe(ex));
+            if (await HandleStaffDisabledAsync(ex)) return false;
         }
         if (ok) NextToast = done ?? L("Saved", "Đã lưu");
         await ReloadAsync();
@@ -127,6 +137,7 @@ public abstract class AppPage : ContentPage
             else
             {
                 await Dialogs.AlertAsync(this, L("Not done", "Chưa thực hiện được"), Db.Describe(ex));
+                if (await HandleStaffDisabledAsync(ex)) return;
             }
         }
         await ReloadAsync();
@@ -158,6 +169,7 @@ public abstract class AppPage : ContentPage
         catch (Exception ex)
         {
             await Dialogs.AlertAsync(this, L("Not done", "Chưa thực hiện được"), Db.Describe(ex));
+            await HandleStaffDisabledAsync(ex);
         }
     }
 

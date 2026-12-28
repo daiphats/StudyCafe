@@ -623,4 +623,52 @@ if @err <> 50038 or exists (select 1 from DoiChieuCa where MaNV = 2 and Ngay = @
 exec sp_doichieuca 1, 2, @ngay5, 1, 0, 70000, 70000;
 if not exists (select 1 from DoiChieuCa where MaNV = 2 and Ngay = @ngay5 and TienThu = 70000)
     throw 51082, 'FAIL: chot voi so tien dung', 1;
+
+-- 51083 (Lỗi 2): đặt chỗ chồng lên khách đang ngồi có GioDuKienRa xa hơn 30 phút phải bị chặn (50006); đặt sau GioDuKienRa thì được
+declare @ngayMai date = dateadd(day, 1, cast(sysdatetime() as date));
+declare @raMai datetime2(0) = dateadd(hour, 10, cast(@ngayMai as datetime2(0)));
+exec sp_CheckIn @MaNV = 1, @MaCho = 24, @SDT = N'', @HoTen = N'', @GioDuKienRa = @raMai;
+declare @bChong datetime2(0) = dateadd(hour, 9, cast(@ngayMai as datetime2(0)));
+declare @eChong datetime2(0) = dateadd(minute, 30, @bChong);
+set @err = 0;
+begin try exec sp_DatCho @MaCho = 24, @SDT = '0900000091', @HoTen = N'Test Loi 2', @GioBD = @bChong, @GioKT = @eChong, @SoNguoi = 1; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50006 throw 51083, 'FAIL: dat chong len GioDuKienRa', 1;
+declare @eSau datetime2(0) = dateadd(hour, 11, cast(@ngayMai as datetime2(0)));
+exec sp_DatCho @MaCho = 24, @SDT = '0900000091', @HoTen = N'Test Loi 2', @GioBD = @raMai, @GioKT = @eSau, @SoNguoi = 1;
+
+-- 51084 (Lỗi 9): sp_DatCho từ chối lịch ngoài giờ mở cửa CaLam (50040)
+declare @somBD datetime2(0) = dateadd(hour, 5, cast(@ngayMai as datetime2(0)));
+declare @somKT datetime2(0) = dateadd(hour, 6, cast(@ngayMai as datetime2(0)));
+set @err = 0;
+begin try exec sp_DatCho @MaCho = 23, @SDT = '0900000092', @HoTen = N'Test Loi 9', @GioBD = @somBD, @GioKT = @somKT, @SoNguoi = 1; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50040 throw 51084, 'FAIL: dat truoc gio mo cua', 1;
+declare @treBD datetime2(0) = dateadd(minute, 22 * 60 + 30, cast(@ngayMai as datetime2(0)));
+declare @treKT datetime2(0) = dateadd(minute, 23 * 60 + 30, cast(@ngayMai as datetime2(0)));
+set @err = 0;
+begin try exec sp_DatCho @MaCho = 23, @SDT = '0900000092', @HoTen = N'Test Loi 9', @GioBD = @treBD, @GioKT = @treKT, @SoNguoi = 1; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50040 throw 51084, 'FAIL: dat sau gio dong cua', 1;
+
+-- 51085 (Lỗi 5): nhân viên đã ngừng làm (TrangThai = 0) bị chặn (50041) ở sp_CheckIn, sp_taodonquay, sp_chothoadon, sp_bangoi
+declare @p24 int = (select MaPhien from PhienSuDung where MaCho = 24 and TrangThai = 'DangDung');
+update NhanVien set TrangThai = 0 where MaNV = 2;
+set @err = 0;
+begin try exec sp_CheckIn @MaNV = 2, @MaCho = 23; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50041 throw 51085, 'FAIL: nv ngung lam van check-in duoc', 1;
+set @err = 0;
+begin try exec sp_taodonquay 2, N'[{"m":1,"sl":1}]', N'TienMat', 25000; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50041 throw 51085, 'FAIL: nv ngung lam van tao don quay duoc', 1;
+set @err = 0;
+begin try exec sp_chothoadon @p24, 2, N'TienMat', 0, 10000; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50041 throw 51085, 'FAIL: nv ngung lam van chot hoa don duoc', 1;
+set @err = 0;
+begin try exec sp_bangoi 2, '0900000093', N'Test Loi 5', 1, N'TienMat', 350000; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50041 throw 51085, 'FAIL: nv ngung lam van ban goi duoc', 1;
+update NhanVien set TrangThai = 1 where MaNV = 2;
 PRINT 'ALL TESTS PASSED';
