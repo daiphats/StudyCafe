@@ -337,6 +337,7 @@ StudyCafe/
 ├── README.md
 ├── StudyCafe.slnx                 Solution, mở bằng Visual Studio
 ├── TaoDatabase.bat                Bấm đúp để tạo database trên máy mới
+├── NGUON_ANH.md                   Nguồn, tác giả và giấy phép của ảnh trong ứng dụng
 ├── image_demo/                    Ảnh màn hình dùng trong README
 └── StudyCafe_Ver1/
     ├── App.xaml.cs                Khởi động app, form đăng nhập đè lên Dashboard, khóa cỡ cửa sổ, tự khóa quầy sau 5 phút
@@ -482,7 +483,7 @@ Các việc còn lại được đánh dấu `TODO [...]` trong code (tìm bằn
 2. Các trang Sơ đồ chỗ và Hóa đơn (đã ẩn khỏi menu ở UPD1.2 D); thêm / sửa loại gói thành viên.
 3. Lấy ca làm thật từ bảng `PhanCa` cho dòng tên trên thanh trên (hiện đoán theo giờ máy), gom thông báo vào nút chuông.
 4. Gõ PIN bằng bàn phím (hiện chỉ bấm trên bàn phím số của màn hình); đăng nhập bằng vân tay.
-5. Ảnh quán, ảnh phòng, ảnh món, ảnh đại diện nhân viên.
+5. Ảnh riêng cho từng phòng, ảnh 7 món còn thiếu, ảnh đại diện nhân viên.
 6. Đưa chuỗi kết nối ra file cấu hình khi database nằm trên máy khác.
 7. Đặt món trước khi khách đến.
 

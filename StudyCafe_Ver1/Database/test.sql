@@ -146,6 +146,7 @@ if (select count(*) from LoaiMon l
       and (select count(*) from Mon m where m.MaLoai = l.MaLoai and m.DangBan = 1) >= 4) <> 9
     throw 51025, 'FAIL: thuc don moi', 1;
 if col_length('Mon', 'HinhAnh') is null throw 51026, 'FAIL: cot HinhAnh', 1;
+if (select count(*) from Mon where HinhAnh is not null) <> 42 throw 51026, 'FAIL: anh mon', 1;
 
 -- b3: đơn quầy. món 1 = 25.000đ, món 2 = 30.000đ
 declare @json nvarchar(max) = N'[{"m":1,"sl":2,"gc":"ít đá"},{"m":2,"sl":1}]';

@@ -73,6 +73,27 @@ join LoaiMon l on l.TenLoai = v.TenLoai
 where not exists (select 1 from Mon m where m.TenMon = v.TenMon);
 go
 
+-- b1: ảnh món. chỉ điền khi chưa có ảnh để không ghi đè ảnh quản lý đã đổi
+update m set HinhAnh = v.HinhAnh
+from Mon m join (values
+    (N'Cà phê đen', 'ca_phe_den.jpg'), (N'Cà phê sữa', 'ca_phe_sua.jpg'), (N'Bạc xỉu', 'bac_xiu.jpg'),
+    (N'Cà phê muối', 'ca_phe_muoi.jpg'), (N'Americano', 'americano.jpg'), (N'Latte', 'latte.jpg'),
+    (N'Cappuccino', 'cappuccino.jpg'), (N'Matcha latte', 'matcha_latte.jpg'), (N'Trà gạo rang', 'tra_gao_rang.jpg'),
+    (N'Trà đào', 'tra_dao.jpg'), (N'Trà sữa trân châu', 'tra_sua_tran_chau.jpg'), (N'Trà sữa matcha', 'tra_sua_matcha.jpg'),
+    (N'Trà vải', 'tra_vai.jpg'), (N'Trà chanh', 'tra_chanh.jpg'), (N'Nước suối', 'nuoc_suoi.jpg'),
+    (N'Coca-Cola', 'coca_cola.jpg'), (N'Pepsi', 'pepsi.jpg'), (N'7Up', 'bay_up.jpg'),
+    (N'Soda chanh', 'soda_chanh.jpg'), (N'Red Bull', 'red_bull.jpg'), (N'Nước ép cam', 'nuoc_ep_cam.jpg'),
+    (N'Nước ép dưa hấu', 'nuoc_ep_dua_hau.jpg'), (N'Nước ép ổi', 'nuoc_ep_oi.jpg'), (N'Nước ép thơm', 'nuoc_ep_thom.jpg'),
+    (N'Nước ép táo', 'nuoc_ep_tao.jpg'), (N'Sinh tố bơ', 'sinh_to_bo.jpg'), (N'Sinh tố xoài', 'sinh_to_xoai.jpg'),
+    (N'Sinh tố dâu', 'sinh_to_dau.jpg'), (N'Sinh tố mãng cầu', 'sinh_to_mang_cau.jpg'), (N'Cacao đá', 'cacao_da.jpg'),
+    (N'Matcha đá xay', 'matcha_da_xay.jpg'), (N'Sữa chua đá', 'sua_chua_da.jpg'), (N'Sữa chua việt quất', 'sua_chua_viet_quat.jpg'),
+    (N'Bánh mì thịt nướng', 'banh_mi_thit_nuong.jpg'), (N'Mì xào bò', 'mi_xao_bo.jpg'), (N'Xúc xích nướng', 'xuc_xich_nuong.jpg'),
+    (N'Khoai tây chiên', 'khoai_tay_chien.jpg'), (N'Snack khoai tây', 'snack_khoai_tay.jpg'), (N'Bánh flan', 'banh_flan.jpg'),
+    (N'Trái cây dĩa', 'trai_cay_dia.jpg'), (N'Bánh chuối nướng', 'banh_chuoi_nuong.jpg'), (N'Croissant', 'croissant.jpg')
+) v(TenMon, HinhAnh) on v.TenMon = m.TenMon
+where m.HinhAnh is null;
+go
+
 -- b3: HoaDon.MaPhien cho phép null (đơn quầy không có phiên). ràng buộc unique và khóa ngoại cũ do sql server tự đặt tên,
 -- phải gỡ ra mới đổi được cột, rồi tạo lại: khóa ngoại như cũ, unique thay bằng chỉ mục lọc "where MaPhien is not null".
 if columnproperty(object_id('HoaDon'), 'MaPhien', 'AllowsNull') = 0
