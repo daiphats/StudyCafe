@@ -287,8 +287,21 @@ public static class Theme
         VerticalOptions = LayoutOptions.Center
     };
 
+    // ===== ẢNH =====
+    /// Ảnh trong Resources/Images, cắt vừa khung bo góc.
+    public static Border Photo(string file, double height, double width = -1, double radius = 14) => new()
+    {
+        HeightRequest = height,
+        WidthRequest = width,
+        BackgroundColor = Placeholder,
+        StrokeThickness = 0,
+        StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(radius) },
+        Content = new Image { Source = file, Aspect = Aspect.AspectFill },
+        VerticalOptions = LayoutOptions.Start
+    };
+
     // ===== KHUNG CHỜ ẢNH =====
-    /// Khung viền nét đứt có icon ảnh. Sau này thay bằng: new Image { Source = "ten_anh.jpg", Aspect = Aspect.AspectFill }
+    /// Khung viền nét đứt có icon ảnh. Có ảnh thì dùng Photo("ten_anh.jpg", ...)
     /// (ảnh đặt trong Resources/Images, tên file viết thường, không dấu, không khoảng trắng).
     public static Border ImagePlaceholder(double height, double width = -1, double radius = 14,
                                           string? caption = null, double iconSize = 22)

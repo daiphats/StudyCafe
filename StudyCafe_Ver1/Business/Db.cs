@@ -570,12 +570,12 @@ public static class Db
     public static int TodayIndex => ((int)DateTime.Today.DayOfWeek + 6) % 7; // Thứ 2 = 0 ... Chủ nhật = 6
 
     public static Task<List<TopItem>> TopItemsAsync() => db.QueryAsync("""
-        SELECT TOP 4 m.TenMon, SUM(ct.SoLuong)
+        SELECT TOP 4 m.TenMon, SUM(ct.SoLuong), MAX(m.HinhAnh)
         FROM ChiTietHoaDon ct JOIN HoaDon h ON h.MaHD = ct.MaHD JOIN Mon m ON m.MaMon = ct.MaMon
         WHERE CAST(h.NgayLap AS date) = CAST(SYSDATETIME() AS date)
         GROUP BY m.TenMon
         ORDER BY SUM(ct.SoLuong) DESC, m.TenMon
-        """, r => new TopItem(r.GetString(0), r.GetInt32(1)));
+        """, r => new TopItem(r.GetString(0), r.GetInt32(1), r.IsDBNull(2) ? null : r.GetString(2)));
 
     public static async Task<List<Reminder>> RemindersAsync()
     {

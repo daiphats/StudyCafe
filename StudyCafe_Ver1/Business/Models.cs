@@ -95,7 +95,7 @@ public record Reminder(string TextEn, string TextVi, string ActionEn, string Act
 public record DayRevenue(int DayIndex, decimal Amount);
 
 /// Một món bán chạy.
-public record TopItem(string Name, int Count);
+public record TopItem(string Name, int Count, string? Image = null);
 
 // ===== UPD1.2 giai đoạn C =====
 

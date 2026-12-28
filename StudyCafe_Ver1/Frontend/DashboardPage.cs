@@ -138,10 +138,7 @@ public class DashboardPage : AppPage
     // =====================================================================
     View WelcomeCard()
     {
-        var banner = Theme.ImagePlaceholder(140, caption: L("Café photo / banner", "Ảnh quán / banner"), radius: 20, iconSize: 28);
-        // TODO [Ảnh quán]: thay bằng ảnh thật:
-        //   new Border { HeightRequest = 140, StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 20 },
-        //                Content = new Image { Source = "cafe_banner.jpg", Aspect = Aspect.AspectFill } }
+        var banner = Theme.Photo("cafe_banner.jpg", 140, radius: 20);
 
         var stats = new Grid
         {
@@ -265,8 +262,8 @@ public class DashboardPage : AppPage
 
     View RoomCard(Spot room)
     {
-        var thumb = Theme.ImagePlaceholder(48, 48, radius: 12, iconSize: 18);
-        // TODO [Ảnh phòng]: thay bằng ảnh từng phòng.
+        var thumb = Theme.Photo("phong_hoc.jpg", 48, 48, radius: 12);
+        // TODO [Ảnh phòng]: thay bằng ảnh từng phòng (đang dùng chung một ảnh).
 
         var info = new VerticalStackLayout
         {
@@ -506,8 +503,9 @@ public class DashboardPage : AppPage
 
         foreach (var item in top)
         {
-            var thumb = Theme.ImagePlaceholder(40, 40, radius: 12, iconSize: 16);
-            // TODO [Ảnh món]: lấy ảnh món từ bảng Mon (thêm cột HinhAnh nếu cần).
+            var thumb = item.Image is { Length: > 0 } file
+                ? Theme.Photo(file, 40, 40, radius: 12)
+                : Theme.ImagePlaceholder(40, 40, radius: 12, iconSize: 16);
 
             var name = Theme.BodyLabel(item.Name);
             name.VerticalOptions = LayoutOptions.Center;
