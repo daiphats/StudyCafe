@@ -273,7 +273,7 @@ Các quy tắc dưới đây được kiểm tra trong thủ tục SQL nên luô
 
 - Thủ tục của quản lý (nhân viên, PIN, phân ca, thực đơn, khuyến mãi, voucher, chốt ca) tự kiểm tra người gọi là quản lý đang hoạt động; nhân viên gọi sẽ bị từ chối. Quản lý không tự ngừng hoặc hạ quyền tài khoản của mình.
 - Đối chiếu ca: đơn của một nhân viên tính vào ca được phân có giờ bắt đầu gần nhất trước giờ bán (trước ca đầu thì vào ca đầu); không được phân ca thì vẫn hiện ở dòng "Chưa phân ca". Mỗi người giữ tiền riêng; chỉ đối chiếu tiền mặt. Kết quả = tiền đếm được − (tiền đầu ca + tiền mặt bán được). Đã chốt thì khóa phân ca của (người, ngày) đó; chưa có nút hủy chốt, nhưng chốt lại số tiền thì được. Dòng "Chưa phân ca" chốt thẳng được (lưu với ca 0).
-- PIN băm PBKDF2 như mật khẩu. Sai 5 lần liên tiếp khóa 1 phút (đếm trong database). Quản lý mở khóa quầy bằng PIN cũng chỉ vào màn hình quầy; vào khu quản lý phải đăng nhập ở tab Quản lý.
+- PIN băm PBKDF2 như mật khẩu. Sai PIN hoặc sai mật khẩu 5 lần liên tiếp thì khóa 1 phút (đếm trong database, hai bộ đếm riêng). Quản lý mở khóa quầy bằng PIN cũng chỉ vào màn hình quầy; vào khu quản lý phải đăng nhập ở tab Quản lý.
 - Mỗi nhân viên chỉ có một lượt chấm công đang mở: vào ca hai lần hoặc tan ca khi chưa vào ca bị từ chối.
 - Bán gói: bắt đầu hôm nay, hết hạn sau số ngày của gói, số giờ còn lại bằng số giờ của gói (gói theo ngày không có giờ). Tiền gói ghi vào `HoaDon` loại `Goi` (đã thanh toán) để báo cáo doanh thu chỉ cần cộng một bảng.
 
@@ -306,7 +306,7 @@ Thủ tục lưu trữ:
 | `sp_xemhoadon` | Xem hóa đơn tạm tính, không ghi gì |
 | `sp_chothoadon` | Chốt hóa đơn: tính lại tiền, áp khuyến mãi hoặc voucher, trừ giờ gói, đóng hóa đơn và phiên, trả chỗ |
 | `fn_khuyenmai` | Chọn khuyến mãi giảm nhiều nhất cho một phiên (UPD1.2 C) |
-| `sp_ghinhanpin`, `sp_vaoca`, `sp_tanca` | Đếm sai PIN / khóa 1 phút; vào ca, tan ca (bảng `ChamCong`) |
+| `sp_ghinhanpin`, `sp_ghinhanmatkhau`, `sp_vaoca`, `sp_tanca` | Đếm sai PIN, sai mật khẩu / khóa 1 phút; vào ca, tan ca (bảng `ChamCong`) |
 | `sp_themkhach`, `sp_suakhach`, `sp_bangoi` | Thêm khách, sửa tên khách, bán gói |
 | `sp_luunhanvien`, `sp_datpin`, `sp_phanca`, `sp_luumon`, `sp_luukhuyenmai` | Việc của quản lý, kiểm tra quyền qua `sp_kiemtrachuquan` |
 | `sp_taophieu`, `sp_batlophieu` | Tạo đợt voucher, bật / tắt đợt (quản lý) |
@@ -425,7 +425,7 @@ dotnet run --project checks/RulesCheck
 - Check-out: tính tối thiểu 30 phút; số tiền đổi so với lúc xem thì bị từ chối; thanh toán hai lần bị từ chối; trừ đúng giờ gói thành viên.
 - UPD1.2: có đủ 5 phòng, Phòng 4 và Phòng 5 đúng sức chứa và giá.
 - UPD1.2 B: mỗi loại món mới có ít nhất 4 món; đơn quầy cấp thẻ 1, 2…; sai tổng tiền, đơn rỗng, sai bước pha bị từ chối; giao xong thì thẻ được dùng lại; hết 30 thẻ bị từ chối; check-in lưu giờ dự kiến về; gia hạn đè lịch kế tiếp hoặc quá giờ đóng cửa bị từ chối; gia hạn phiên từ lịch đặt kéo dài luôn lịch đó; khách quá giờ thì gia hạn tính từ lúc bấm.
-- UPD1.2 C: có PIN dùng thử; sai PIN 5 lần thì khóa, lúc khóa PIN đúng cũng bị từ chối; vào ca hai lần và tan ca khi chưa vào ca bị từ chối; thêm khách trùng SĐT bị từ chối; nhân viên sửa thực đơn bị từ chối; chủ quán tự ngừng tài khoản bị từ chối; bán gói tạo đúng đăng ký (60 ngày, 20 giờ) và hóa đơn loại `Goi`, sai giá bị từ chối; khuyến mãi chọn đúng một cái giảm nhiều nhất (không cộng dồn, bỏ qua khuyến mãi ngoài giờ, chưa đủ hóa đơn tối thiểu, chỉ thành viên, đang tắt); chốt hóa đơn lưu đúng khuyến mãi + giảm tay; khuyến mãi ngoài khung giờ không áp dụng.
+- UPD1.2 C: có PIN dùng thử; sai PIN hoặc mật khẩu 5 lần thì khóa, lúc khóa nhập đúng cũng bị từ chối; vào ca hai lần và tan ca khi chưa vào ca bị từ chối; thêm khách trùng SĐT bị từ chối; nhân viên sửa thực đơn bị từ chối; chủ quán tự ngừng tài khoản bị từ chối; bán gói tạo đúng đăng ký (60 ngày, 20 giờ) và hóa đơn loại `Goi`, sai giá bị từ chối; khuyến mãi chọn đúng một cái giảm nhiều nhất (không cộng dồn, bỏ qua khuyến mãi ngoài giờ, chưa đủ hóa đơn tối thiểu, chỉ thành viên, đang tắt); chốt hóa đơn lưu đúng khuyến mãi + giảm tay; khuyến mãi ngoài khung giờ không áp dụng.
 
 Script cần `sqlcmd` (đi kèm SSMS hoặc cài riêng). Nếu SQL Server không phải `.\SQLEXPRESS`, thêm tham số `-Server <tên máy chủ>`.
 

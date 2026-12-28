@@ -255,6 +255,31 @@ begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
 if @err <> 50027 throw 51045, 'FAIL: dang khoa van nhan PIN', 1;
 update NhanVien set KhoaPinDen = null where MaNV = 2;
 
+-- c1: mật khẩu cũng vậy: sai 5 lần liên tiếp thì khóa, lúc khóa mật khẩu đúng cũng bị từ chối, hết khóa thì vào được
+delete @sai;
+set @i = 0;
+while @i < 4 begin insert @sai exec sp_ghinhanmatkhau 2, 0; set @i += 1; end
+insert @sai exec sp_ghinhanmatkhau 2, 1; -- đúng ở lần 5: đếm lại từ đầu
+if (select SoLanSaiMK from NhanVien where MaNV = 2) <> 0 or (select KhoaMKDen from NhanVien where MaNV = 2) is not null
+    throw 51101, 'FAIL: dung mat khau phai xoa so lan sai', 1;
+set @i = 0;
+while @i < 5 begin insert @sai exec sp_ghinhanmatkhau 2, 0; set @i += 1; end
+if (select KhoaMKDen from NhanVien where MaNV = 2) is null throw 51102, 'FAIL: sai mat khau 5 lan phai khoa', 1;
+set @err = 0;
+begin try exec sp_ghinhanmatkhau 2, 1; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50039 throw 51103, 'FAIL: dang khoa van nhan mat khau', 1;
+-- sửa thông tin không đổi mật khẩu thì vẫn khóa, quản lý đặt mật khẩu mới thì mở khóa
+declare @tennv nvarchar(100), @tk varchar(50), @bam varchar(200);
+select @tennv = HoTen, @tk = TenDangNhap, @bam = MatKhauHash from NhanVien where MaNV = 2;
+exec sp_luunhanvien 1, 2, @tennv, null, @tk, null, 2, 1;
+if (select KhoaMKDen from NhanVien where MaNV = 2) is null throw 51105, 'FAIL: sua thong tin khong duoc mo khoa', 1;
+exec sp_luunhanvien 1, 2, @tennv, null, @tk, @bam, 2, 1;
+if (select KhoaMKDen from NhanVien where MaNV = 2) is not null throw 51106, 'FAIL: dat mat khau moi phai mo khoa', 1;
+update NhanVien set KhoaMKDen = dateadd(second, -1, sysdatetime()) where MaNV = 2;
+exec sp_ghinhanmatkhau 2, 1;
+if (select KhoaMKDen from NhanVien where MaNV = 2) is not null throw 51104, 'FAIL: het khoa phai vao duoc', 1;
+
 -- c2: vào ca hai lần bị chặn, tan ca khi chưa vào ca bị chặn
 exec sp_vaoca 2;
 set @err = 0;

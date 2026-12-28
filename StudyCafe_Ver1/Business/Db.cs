@@ -88,6 +88,7 @@ public static class Db
         50036 => AppState.L("This voucher is expired, not valid yet, or switched off.", "Mã voucher đã hết hạn, chưa tới ngày dùng hoặc đã bị tắt."),
         50037 => AppState.L("Shift cash is already closed for this person on that day, so their shifts cannot be changed.", "Ngày này đã chốt tiền của người đó, không đổi phân ca được."),
         50038 => AppState.L("The cash to hand in has changed since this page was opened. Check the new amount, then close again.", "Số tiền phải thu đã đổi từ lúc mở trang. Hãy xem lại số mới rồi chốt."),
+        50039 => AppState.L("Too many wrong passwords. Try again in 1 minute.", "Nhập sai mật khẩu quá 5 lần. Thử lại sau 1 phút."),
         // UPD1.2 D: lỗi không lường trước: nói phải làm gì, không hiện câu lỗi kỹ thuật (câu gốc ghi ra cửa sổ Output khi chạy Debug)
         -1 or 2 or 53 or 258 or 4060 or 18456 or 233 or 10054 or 10060 or 11001 => AppState.L(
             "Can't reach the database. Check that SQL Server is running (or run TaoDatabase.bat), then try again.",
@@ -112,7 +113,7 @@ public static class Db
     /// <summary>
     /// Kiểm tra tài khoản (chỉ lấy nhân viên đang hoạt động TrangThai = 1), không đổi người đang đứng quầy.
     /// Mật khẩu không so sánh trực tiếp trong SQL mà lấy chuỗi băm PBKDF2 về kiểm tra bằng Password.Verify.
-    /// Đúng trả về nhân viên, sai trả về null.
+    /// Đúng trả về nhân viên, sai trả về null. sp_ghinhanmatkhau đếm số lần sai: 5 lần liên tiếp thì khóa 1 phút (lỗi 50039).
     /// </summary>
     public static async Task<StaffCard?> CheckPasswordAsync(string username, string password)
     {
@@ -120,8 +121,10 @@ public static class Db
             "SELECT MaNV, HoTen, MaVaiTro, MatKhauHash FROM NhanVien WHERE TenDangNhap = @u AND TrangThai = 1",
             r => (Id: r.GetInt32(0), Name: r.GetString(1), RoleId: r.GetInt32(2), Hash: r.GetString(3)),
             ("@u", username));
-        if (rows.Count == 0 || !Password.Verify(password, rows[0].Hash)) return null;
-        return new StaffCard(rows[0].Id, rows[0].Name, rows[0].RoleId == 1);
+        if (rows.Count == 0) return null;
+        bool ok = Password.Verify(password, rows[0].Hash);
+        await db.QueryAsync("EXEC sp_ghinhanmatkhau @id, @ok", r => r.GetInt32(0), ("@id", rows[0].Id), ("@ok", ok));
+        return ok ? new StaffCard(rows[0].Id, rows[0].Name, rows[0].RoleId == 1) : null;
     }
 
     /// Ghi người đứng quầy vào AppState (sau khi mật khẩu hoặc PIN đã đúng).
