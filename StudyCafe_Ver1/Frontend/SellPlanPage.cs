@@ -124,6 +124,7 @@ public class SellPlanPage : ContentPage
         catch (Exception ex)
         {
             await Dialogs.AlertAsync(this, L("Not sold", "Chưa bán được"), Db.Describe(ex));
+            if (await AppPage.HandleStaffDisabledAsync(ex, this)) { busy = false; return; }
         }
         busy = false;
         UpdateButton();

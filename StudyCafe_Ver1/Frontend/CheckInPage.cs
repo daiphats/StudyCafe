@@ -51,6 +51,7 @@ public class CheckInPage : ContentPage
             {
                 confirm.IsEnabled = true;
                 await Dialogs.AlertAsync(this, "Check-in", Db.Describe(ex));
+                await AppPage.HandleStaffDisabledAsync(ex, this);
             }
         }, L("Checking in…", "Đang check-in…"));
 

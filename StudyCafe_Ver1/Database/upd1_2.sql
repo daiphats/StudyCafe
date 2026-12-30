@@ -236,6 +236,16 @@ begin
 end
 go
 
+-- kiểm tra nhân viên đang hoạt động (TrangThai = 1), dùng đầu các thủ tục bán hàng / check-in
+create or alter procedure sp_kiemtranhanvien @MaNV int
+as
+begin
+    set nocount on;
+    if not exists (select 1 from NhanVien where MaNV = @MaNV and TrangThai = 1)
+        throw 50041, 'nvngung', 1;
+end
+go
+
 -- b3: tạo đơn quầy trong một transaction: hóa đơn + món (giá lấy từ bảng Mon) + thanh toán + cấp thẻ rung.
 -- @mon: json dạng [{"m":1,"sl":2,"gc":"ít đá"}, ...] (m = MaMon, sl = số lượng, gc = ghi chú, có thể bỏ)
 -- @tongdaxem: số tiền (đã trừ voucher) nhân viên thấy trên màn hình; giá đổi giữa chừng thì từ chối (50013) như check-out.
@@ -245,6 +255,7 @@ as
 begin
     set nocount on;
     set xact_abort on;
+    exec sp_kiemtranhanvien @MaNV;
     declare @mahd int, @the int, @tong decimal(12,0), @luc datetime2(0) = sysdatetime();
     declare @dong table (MaMon int, SoLuong int, GhiChu nvarchar(200));
     declare @giam decimal(12,0) = 0, @loi int;
@@ -358,6 +369,7 @@ as
 begin
     set nocount on;
     set xact_abort on;
+    exec sp_kiemtranhanvien @MaNV;
     exec sp_capnhatkhongden;
     begin tran;
         declare @makh int, @maphien int, @giobd datetime2(0), @giokt datetime2(0), @songuoi int, @loai varchar(5),
@@ -417,6 +429,66 @@ begin
 end
 go
 
+-- bản sp_DatCho cập nhật (ghi đè bản trong lenhcosodulieu.sql):
+--   1. chặn đặt ngoài giờ mở cửa (CaLam: min(GioBD)..max(GioKT)) → lỗi 50040.
+--   2. chặn đặt chồng lên khách đang ngồi: @GioBD sớm hơn mốc muộn hơn giữa (now + 30 phút) và GioDuKienRa → lỗi 50006.
+create or alter procedure sp_DatCho
+    @MaDat int = null, @MaCho int, @SDT varchar(15), @HoTen nvarchar(100),
+    @GioBD datetime2(0), @GioKT datetime2(0), @SoNguoi int
+as
+begin
+    set nocount on;
+    set xact_abort on;
+    exec sp_capnhatkhongden;
+    begin tran;
+        declare @succhua int, @makh int, @makhcu int, @now datetime2(0) = sysdatetime(),
+                @mo time(0), @dong time(0);
+        -- khóa dòng chỗ ngồi: hai máy cùng đặt một chỗ phải xếp hàng
+        select @succhua = SoNguoiToiDa from ChoNgoi with (updlock, holdlock) where MaCho = @MaCho and HoatDong = 1;
+        if @succhua is null throw 50001, 'Cho', 1;
+        if @GioKT <= @GioBD or cast(@GioKT as date) <> cast(@GioBD as date) throw 50002, 'Gio', 1;
+        if @GioBD < dateadd(minute, -1, @now) throw 50003, 'QuaKhu', 1;
+        if cast(@GioBD as date) > dateadd(day, 14, cast(@now as date)) throw 50019, 'QuaXa', 1;
+        if @SoNguoi < 1 or @SoNguoi > @succhua throw 50004, 'SucChua', 1;
+
+        select @mo = min(GioBD), @dong = max(GioKT) from CaLam;
+        if @mo is not null and (cast(@GioBD as time(0)) < @mo or cast(@GioKT as time(0)) > @dong)
+            throw 50040, 'NgoaiGio', 1;
+
+        -- trùng khi: batdaumoi < ketthuccu và ketthucmoi > batdaucu (chạm đầu mút vẫn hợp lệ)
+        if exists (select 1 from DatCho d
+                   where d.MaCho = @MaCho and (@MaDat is null or d.MaDat <> @MaDat)
+                     and (d.TrangThai = 'DaDat'
+                          or exists (select 1 from PhienSuDung p where p.MaDat = d.MaDat and p.TrangThai = 'DangDung'))
+                     and @GioBD < d.GioKT and @GioKT > d.GioBD)
+            throw 50005, 'TrungLich', 1;
+
+        if exists (select 1 from PhienSuDung p
+                   where p.MaCho = @MaCho and p.TrangThai = 'DangDung'
+                     and (@GioBD < dateadd(minute, 30, @now) or @GioBD < p.GioDuKienRa))
+            throw 50006, 'DangDung', 1;
+
+        exec sp_LayKhach @SDT, @HoTen, @makh output;
+
+        -- p5: cùng một khách không giữ hai chỗ trùng giờ
+        if exists (select 1 from DatCho d
+                   where d.MaKH = @makh and (@MaDat is null or d.MaDat <> @MaDat)
+                     and d.TrangThai = 'DaDat' and @GioBD < d.GioKT and @GioKT > d.GioBD)
+            throw 50017, 'KhachTrung', 1;
+
+        if @MaDat is null
+            insert DatCho (MaCho, MaKH, GioBD, GioKT, SoNguoi) values (@MaCho, @makh, @GioBD, @GioKT, @SoNguoi);
+        else
+        begin
+            select @makhcu = MaKH from DatCho with (updlock, holdlock) where MaDat = @MaDat and TrangThai = 'DaDat';
+            if @makhcu is null throw 50008, 'Lich', 1;
+            if @makhcu <> @makh throw 50018, 'DoiKhach', 1;   -- p5: đổi lịch không đổi khách
+            update DatCho set MaCho = @MaCho, GioBD = @GioBD, GioKT = @GioKT, SoNguoi = @SoNguoi where MaDat = @MaDat;
+        end
+    commit;
+end
+go
+
 /* =====================================================================================================
    giai đoạn c – vai trò, nhân viên, gói và khuyến mãi
      c1  NhanVien.PinHash (+ đếm sai PIN): đăng nhập quầy bằng PIN, sai 5 lần liên tiếp khóa 1 phút
@@ -432,6 +504,7 @@ go
      50030 số điện thoại đã có khách khác     50031 tên đăng nhập đã có
      50032 không tự ngừng tài khoản của mình  50033 dữ liệu nhập không hợp lệ
      50039 mật khẩu đang bị khóa (sai 5 lần)
+     50040 khung giờ đặt ngoài giờ mở cửa    50041 nhân viên đã ngừng hoạt động
    ===================================================================================================== */
 
 -- c1: PIN quầy
@@ -706,6 +779,7 @@ as
 begin
     set nocount on;
     set xact_abort on;
+    exec sp_kiemtranhanvien @MaNV;
     declare @gia decimal(12,0), @songay int, @sogio int, @mahd int, @madk int, @MaKH int,
             @now datetime2(0) = sysdatetime(), @homnay date = cast(sysdatetime() as date);
     if @hinhthuc is null or @hinhthuc not in (N'TienMat', N'ChuyenKhoan', N'The') throw 50014, 'hinhthuc', 1;
@@ -852,6 +926,7 @@ as
 begin
     set nocount on;
     set xact_abort on;
+    exec sp_kiemtranhanvien @manv;
     declare @luc datetime2(0) = sysdatetime();
     declare @mahd int, @tiencho decimal(12,0), @tienmon decimal(12,0), @madk int,
             @giocon decimal(6,1), @giotru decimal(6,1), @makm int, @tienkm decimal(12,0) = 0,

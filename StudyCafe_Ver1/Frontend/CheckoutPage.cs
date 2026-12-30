@@ -219,12 +219,25 @@ public class CheckoutPage : ContentPage
             changeLabel.Text = "";
 
             bool cashOk = true;
+            changeLabel.TextColor = Theme.MutedColor;
             if (method == "TienMat")
             {
-                var given = ParseMoney(cashText, emptyIsZero: false);
-                if (given == null) changeLabel.Text = L("Type the cash received to see the change.", "Nhập tiền khách đưa để xem tiền thối.");
-                else if (given < due) { changeLabel.Text = L($"Short by {AppState.Money(due - given.Value)}", $"Còn thiếu {AppState.Money(due - given.Value)}"); cashOk = false; }
-                else changeLabel.Text = L($"Change: {AppState.Money(given.Value - due)}", $"Tiền thối: {AppState.Money(given.Value - due)}");
+                var trimmed = (cashText ?? "").Trim();
+                if (trimmed.Length == 0)
+                    changeLabel.Text = L("Type the cash received to see the change.", "Nhập tiền khách đưa để xem tiền thối.");
+                else if (Rules.Money(trimmed) is not { } given)
+                {
+                    changeLabel.Text = L("Enter a valid amount (e.g. 20000 or 20,000).", "Nhập số tiền hợp lệ (VD: 20000 hoặc 20.000).");
+                    changeLabel.TextColor = Theme.OwnerText;
+                    cashOk = false;
+                }
+                else if (given < due)
+                {
+                    changeLabel.Text = L($"Short by {AppState.Money(due - given)}", $"Còn thiếu {AppState.Money(due - given)}");
+                    changeLabel.TextColor = Theme.OwnerText;
+                    cashOk = false;
+                }
+                else changeLabel.Text = L($"Change: {AppState.Money(given - due)}", $"Tiền thối: {AppState.Money(given - due)}");
             }
             changeLabel.IsVisible = !string.IsNullOrEmpty(changeLabel.Text);
             pay.Text = $"{L("Pay", "Thanh toán")} · {AppState.Money(due)}";
@@ -306,6 +319,17 @@ public class CheckoutPage : ContentPage
     {
         if (busy) return;
         decimal due = Due(p);
+        decimal? cashGiven = null;
+        if (method == "TienMat" && !string.IsNullOrWhiteSpace(cashText))
+        {
+            if (Rules.Money(cashText) is not { } given || given < due)
+            {
+                await Dialogs.AlertAsync(this, L("Not paid", "Chưa thanh toán được"),
+                    L("Enter a valid cash amount at least equal to the total.", "Nhập số tiền khách đưa hợp lệ và đủ để thanh toán."));
+                return;
+            }
+            cashGiven = given;
+        }
         string? code = UsingVoucher(p) ? voucher.Code : null; // không chọn voucher thì mã còn nguyên
         decimal voucherAmount = code == null ? 0 : voucher.Preview!.Amount;
         bool unusedLost = UnusedPartLost(p);
@@ -323,7 +347,7 @@ public class CheckoutPage : ContentPage
         {
             var (billId, paidAt) = await Db.PayAsync(p.SessionId, method, due, code);
             paidBillId = billId;
-            receipt = BuildReceipt(p, lines, due, methodText, method == "TienMat" ? ParseMoney(cashText, false) : null, billId, paidAt,
+            receipt = BuildReceipt(p, lines, due, methodText, cashGiven, billId, paidAt,
                                    code, voucherAmount, unusedLost);
             voucher = new();
             ShowReceipt();
@@ -332,6 +356,7 @@ public class CheckoutPage : ContentPage
         {
             await Dialogs.AlertAsync(this, L("Not paid", "Chưa thanh toán được"), Db.Describe(ex));
             busy = false;
+            if (await AppPage.HandleStaffDisabledAsync(ex, this)) return;
             await LoadAsync(); // số tiền có thể đã đổi: tải lại để nhân viên xem số mới
             return;
         }
@@ -459,14 +484,5 @@ public class CheckoutPage : ContentPage
     {
         var m = Methods.First(x => x.Code == code);
         return L(m.En, m.Vi);
-    }
-
-    /// "50.000", "50000", "50,000" → 50000. Không phải số: null (trống thì 0 nếu emptyIsZero).
-    static decimal? ParseMoney(string text, bool emptyIsZero)
-    {
-        var digits = new string((text ?? "").Where(char.IsDigit).ToArray());
-        if (digits.Length == 0) return emptyIsZero && string.IsNullOrWhiteSpace(text) ? 0 : null;
-        if (digits.Length > 12) return null;
-        return decimal.Parse(digits);
     }
 }
