@@ -32,7 +32,7 @@
 
 **Mới trong bản UPD1.1**
 
-- Check-out & thanh toán: xem hóa đơn tạm tính (tiền chỗ + tiền món, tự trừ giờ gói thành viên), chọn tiền mặt / chuyển khoản / thẻ, tính tiền thối, áp mã voucher; lưu phiếu thanh toán ra file `.txt`. Mở từ nút "Check-out & thanh toán", nút "Check-out" ở bảng Phiên đang mở, hoặc bấm vào chỗ đang có khách.
+- Check-out & thanh toán: xem hóa đơn tạm tính (tiền chỗ + tiền món, tự trừ giờ gói thành viên), chọn tiền mặt / chuyển khoản / thẻ, tính tiền thối, áp mã voucher; lưu phiếu thanh toán ra file `.txt` trong `Documents\StudyCafe\HoaDon`. Mở từ nút "Check-out & thanh toán", nút "Check-out" ở bảng Phiên đang mở, hoặc bấm vào chỗ đang có khách.
 - Đặt chỗ: chọn giờ kết thúc theo bước 30 phút; giờ mở cửa đọc từ bảng `CaLam`; đặt trước tối đa 14 ngày; phòng nhóm tự chọn sẵn phòng nhỏ nhất vừa đủ và cảnh báo khi nhóm nhỏ giữ phòng lớn.
 - Lịch quá 15 phút giữ chỗ mà khách chưa đến tự chuyển thành "Không đến" và trả chỗ cho người khác.
 - Check-in lịch đặt khi chỗ đó vẫn còn người ngồi: chọn chuyển khách sang một chỗ trống khác cùng loại.
@@ -56,7 +56,7 @@
 - Trang Order hiện món dạng lưới thẻ (ảnh, tên, giá, nút "+ Thêm" lớn), có nút chọn loại, ô tìm món không phân biệt dấu ("ca phe" ra "Cà phê"), sắp xếp Bán chạy (7 ngày) / Giá tăng / Giá giảm / Tên A–Z, và chip ghi chú nhanh Ít đá · Không đá · Ít đường · Không đường · Size L bên cạnh ô ghi chú tự do.
 - Công tắc **Ghi vào chỗ đang ngồi / Đơn quầy**. Đơn quầy dành cho khách chỉ mua đồ: thanh toán ngay, app cấp thẻ rung (số 1–30) và hiện ở cột "Đơn đang pha" với các nút Bắt đầu pha → Xong → Đã giao. Doanh thu tuần và món bán chạy tính cả đơn quầy.
 - Check-in khách đến thẳng có chọn **giờ dự kiến về** (mặc định +2 giờ, có "Chưa rõ") và nút **Xếp chỗ tự động** (chỗ chung trống đầu tiên không có lịch đặt trong 2 giờ tới). Check-in từ lịch đặt lấy giờ kết thúc của lịch.
-- Bảng "Chỗ đang có khách" ở Dashboard có cột Giờ về, nút **+30p / +1 giờ** để gia hạn, và tô màu dòng đã quá giờ về. Gia hạn cộng thêm vào giờ về đã hẹn; khách đã quá giờ hoặc "Chưa rõ" thì cộng từ lúc bấm. Gia hạn bị chặn nếu quá giờ đóng cửa hoặc đè lên lịch đặt kế tiếp của chỗ đó.
+- Bảng "Phiên đang mở" ở Dashboard có cột Giờ về, nút **+30p / +1 giờ** để gia hạn, và tô màu dòng đã quá giờ về. Gia hạn cộng thêm vào giờ về đã hẹn; khách đã quá giờ hoặc "Chưa rõ" thì cộng từ lúc bấm. Gia hạn bị chặn nếu quá giờ đóng cửa hoặc đè lên lịch đặt kế tiếp của chỗ đó.
 
 **Mới trong bản UPD1.2 – Giai đoạn C**
 
@@ -64,12 +64,12 @@
 - **Thông tin của tôi** (ở form đăng nhập và màn hình khóa): nhập Mã NV + PIN để xem ca tuần này, giờ làm tuần / tháng, 10 lượt chấm công gần nhất, và bấm **Vào ca / Tan ca**.
 - **Khách & gói**: tìm khách theo tên (không cần gõ dấu) hoặc SĐT, thêm khách, sửa tên; xem số lần ghé, tổng tiền, gói, lịch đặt sắp tới, 10 lần ghé gần nhất.
 - **Bán gói thành viên**: khách theo SĐT → gói → hình thức thanh toán. Tiền bán gói ghi thành hóa đơn loại `Goi` nên tính vào doanh thu.
-- **Trang quản lý**: Nhân viên & ca (thêm / sửa / ngừng nhân viên, đặt PIN, phân ca theo tuần, giờ chấm công), Doanh thu (ngày / tuần / tháng, tách tiền chỗ, tiền món, giảm giá, đơn quầy, bán gói; món bán chạy; giờ cao điểm), Thực đơn (thêm / sửa món, giá, file ảnh, ngừng bán), Gói & KM.
+- **Trang quản lý**: Nhân viên & ca (thêm / sửa / ngừng nhân viên, đặt PIN, phân ca theo tuần, giờ chấm công), Doanh thu (ngày / tuần / tháng, tách tiền chỗ, tiền món, giảm giá, đơn quầy, bán gói; món bán chạy; giờ cao điểm; biểu đồ doanh thu tuần này), Thực đơn (thêm / sửa món, giá, file ảnh, ngừng bán), Gói & KM.
 - **Khuyến mãi**: theo phần trăm hoặc số tiền, áp cho tiền món / tiền chỗ / cả hóa đơn, có thể chỉ cho thành viên, theo khung giờ, theo ngày, hóa đơn tối thiểu. Hóa đơn tự áp **một** khuyến mãi giảm nhiều nhất (không cộng dồn) và hiện dòng khuyến mãi trên hóa đơn và phiếu in.
 
 **Mới trong bản UPD1.2 – Giai đoạn D (rà soát giao diện)**
 
-- Chuẩn cảm ứng: nút chính cao 52, nút nhỏ 44, chip 48, ô nhập 52; chữ tối thiểu 14; khoảng cách giữa nút 8. Nút nhỏ có viền nên luôn nhìn ra là nút. Ô số người khi đặt phòng có nút − / +.
+- Chuẩn cảm ứng: nút chính cao 52, nút nhỏ 44, chip 48, ô nhập 52; chú thích phụ dùng cỡ chữ 11–13; khoảng cách giữa nút 8. Nút nhỏ có viền nên luôn nhìn ra là nút. Ô số người khi đặt phòng có nút − / +.
 - Danh sách trống hiện biểu tượng và câu hướng dẫn bước tiếp theo.
 - Nút ghi dữ liệu (lưu, check-in, thanh toán, bán gói, gia hạn, phân ca…) mờ đi và đổi chữ thành "Đang lưu…" trong lúc chạy, không bấm hai lần được.
 - Lưu thành công hiện thông báo ngắn ở cuối màn hình, tự tắt sau 2,5 giây (không phải bấm OK). Đơn quầy vẫn hiện hộp thoại vì nhân viên phải đọc số thẻ rung.
@@ -81,17 +81,19 @@
 
 - Tab **Quản lý** trên menu quầy: đăng nhập bằng tên + mật khẩu hoặc chọn tên + PIN, chỉ tài khoản quản lý vào được. Người đang đứng quầy không đổi. "← Về quầy" hoặc khóa máy là mất quyền, vào lại phải đăng nhập lại.
 - Trong khu quản lý: Doanh thu, Đơn hàng, Đối chiếu ca, Thực đơn, Nhân viên & ca, Gói & KM. Không có đặt chỗ, check-in, gọi món, check-out. "Chủ quán" đổi tên thành "Quản lý".
-- **Voucher**: quản lý tạo đợt phiếu (số tiền hoặc %, số lượng 1–200, hạn dùng), app sinh mỗi phiếu một mã; chép hoặc lưu file các mã chưa dùng; bật / tắt đợt. Lúc thanh toán (tại chỗ và mang đi) nhập mã; chỉ giảm khi mã hợp lệ. Không còn ô gõ tay số tiền giảm.
+- **Voucher**: quản lý tạo đợt phiếu (số tiền hoặc %, số lượng 1–200, hạn dùng), app sinh mỗi phiếu một mã; chép hoặc lưu file (vào `Documents\StudyCafe\Voucher`) các mã chưa dùng; bật / tắt đợt. Lúc thanh toán (tại chỗ và mang đi) nhập mã; chỉ giảm khi mã hợp lệ. Không còn ô gõ tay số tiền giảm.
 - **Đơn hàng**: xem hóa đơn đã thanh toán theo ngày và theo người thu, bấm một dòng để xem món, tiền chỗ, khuyến mãi hoặc voucher.
 - **Đối chiếu ca**: mỗi (nhân viên, ca) bán bao nhiêu đơn, tiền mặt phải thu bao nhiêu; quản lý nhập tiền đầu ca và tiền đếm được, app báo Thiếu / Thừa / Đủ. Đã chốt ai thì ngày đó không đổi phân ca của người đó được nữa (lần chốt đầu trong ngày của người đó app hỏi lại trước); dòng "Chưa phân ca" cũng chốt được. Nếu số phải thu đã đổi từ lúc mở trang thì app từ chối chốt, xem lại số mới rồi chốt.
 
 
-**Chưa có** (đánh dấu `TODO [...]` trong code, xem [Hướng phát triển](#hướng-phát-triển))
+**Chưa có** (một số có đánh dấu `TODO [...]` trong code, xem [Hướng phát triển](#hướng-phát-triển))
 
 - In hóa đơn trực tiếp ra máy in (hiện lưu thành file .txt rồi in bằng Notepad).
 - Trang Sơ đồ chỗ và Hóa đơn, nút chuông thông báo (đã ẩn khỏi giao diện); thêm / sửa loại gói thành viên.
 
 ## Ảnh màn hình và cách dùng
+
+> Bốn ảnh trong mục này chụp giao diện cũ (menu và số phòng đã khác), cần chụp lại.
 
 ### 1. Đăng nhập
 
@@ -107,10 +109,10 @@
 
 ![Trang tổng quan](image_demo/tongquan.png)
 
-- Thanh trên cùng: menu các trang, đổi ngôn ngữ, tên và ca của người đang đăng nhập, nút đăng xuất. Tab Quản lý mở form đăng nhập riêng; ai cũng thấy tab này nhưng chỉ tài khoản quản lý vào được.
-- Thao tác nhanh: Check-in, Order, Đặt chỗ trước, Đặt phòng nhóm, Hủy / đổi lịch. Các nút đều dùng được.
+- Thanh trên cùng: menu các trang, đổi ngôn ngữ, tên và ca của người đang đăng nhập, nút Khóa, nút đăng xuất. Tab Quản lý mở form đăng nhập riêng; ai cũng thấy tab này nhưng chỉ tài khoản quản lý vào được.
+- Thao tác nhanh: Check-in, Order, Đặt chỗ trước, Đặt phòng nhóm, Hủy / đổi lịch, Check-out & thanh toán, Bán gói thành viên, Thêm khách.
 - Thẻ chào: số chỗ Đang dùng, Trống, Đã đặt; doanh thu chỉ xem trong khu quản lý.
-- Sơ đồ chỗ và phòng: xanh là đang dùng, trắng là trống, vàng là đã đặt (lịch bắt đầu trong 30 phút tới hoặc đang trong thời gian giữ chỗ). Bấm vào một chỗ để check-in, đặt trước, gọi món hoặc hủy lịch tùy trạng thái.
+- Sơ đồ chỗ và phòng: xanh là đang dùng, trắng là trống, vàng là đã đặt (lịch bắt đầu trong 30 phút tới hoặc đang trong thời gian giữ chỗ). Bấm vào một chỗ để check-in, check-out, đặt trước, gọi món hoặc hủy lịch tùy trạng thái.
 - Phiên đang mở: chỗ, khách, giờ vào, thời gian đã ngồi, tạm tính (tiền chỗ theo phút cộng tiền món). Nút "Order thêm" mở trang gọi món với chỗ đó chọn sẵn.
 - Nhắc nhở: khách sắp đến, chỗ sắp có khách đặt mà người cũ chưa về (nút Check-out), gói thành viên sắp hết giờ hoặc hết hạn.
 
@@ -137,10 +139,11 @@ Khung bên phải là lịch đặt theo ngày, gom theo giờ bắt đầu. V�
 
 ![Trang gọi món](image_demo/order.png)
 
-1. Cột trái là các chỗ đang có khách. Chỉ chỗ đã check-in mới gọi món được; nếu chưa có khách nào, hãy check-in ở trang Tổng quan trước.
-2. Cột giữa là thực đơn theo loại. Bấm "Thêm" để đưa món vào giỏ.
-3. Cột phải là món đang chọn: chỉnh số lượng bằng nút trừ / cộng, nhập ghi chú (ví dụ ít đường), rồi bấm "Thêm vào hóa đơn".
-4. Bên dưới hiện các món đã gọi của phiên và tổng tiền món.
+1. Chọn **Ghi vào chỗ đang ngồi** hoặc **Đơn quầy** (khách chỉ mua đồ, thanh toán ngay).
+2. Ghi vào chỗ: chọn chỗ ở danh sách "Chỗ đang có khách". Chỉ chỗ đã check-in mới gọi món được.
+3. Ở thực đơn: chọn loại, tìm món (không cần gõ dấu), sắp xếp, rồi bấm "+ Thêm".
+4. Ở giỏ món: chỉnh số lượng, chọn ghi chú nhanh hoặc nhập ghi chú, rồi bấm "Thêm vào hóa đơn". Bên dưới hiện các món đã gọi và tổng tiền món.
+5. Đơn quầy: chọn hình thức thanh toán (có thể nhập voucher), bấm "Thanh toán & phát thẻ". Đơn hiện ở "Đơn đang pha" với các nút Bắt đầu pha → Xong → Đã giao.
 
 Giá món luôn lấy từ cơ sở dữ liệu tại thời điểm lưu. Nếu một món đã ngừng bán thì cả lượt gọi không được lưu.
 
@@ -176,19 +179,19 @@ cd StudyCafe
 
 **Bước 2. Tạo cơ sở dữ liệu**
 
-Cách nhanh nhất: **bấm đúp file `TaoDatabase.bat`** ở thư mục gốc dự án. File này tự tìm `schema.sql` và `seed.sql` trong folder dự án rồi tạo database, bảng, thủ tục và dữ liệu mẫu, không cần cài SSMS hay sqlcmd. Chỉ một file duy nhất, nên có thể gửi riêng file này và bỏ vào bất kỳ đâu trong folder dự án. Nếu máy chưa cài hoặc chưa bật SQL Server Express, cửa sổ sẽ báo rõ cần làm gì. Database đã có thì file giữ nguyên dữ liệu cũ, nên bấm lại nhiều lần cũng không sao.
+Cách nhanh nhất: **bấm đúp file `TaoDatabase.bat`** ở thư mục gốc dự án. File này tự tìm `schema.sql` và `seed.sql` trong folder dự án rồi tạo database, bảng, thủ tục và dữ liệu mẫu, không cần cài SSMS hay sqlcmd. Chỉ một file duy nhất, nên có thể gửi riêng file này và để ở thư mục gốc hoặc trong `StudyCafe_Ver1`. Nếu máy chưa cài hoặc chưa bật SQL Server Express, cửa sổ sẽ báo rõ cần làm gì. Database đã có thì file giữ nguyên dữ liệu cũ, nên bấm lại nhiều lần cũng không sao.
 
 Nếu muốn tự chạy script, chạy lần lượt bốn file trong thư mục `StudyCafe_Ver1/Database`: `schema.sql`, `seed.sql`, `lenhcosodulieu.sql`, rồi `upd1_2.sql`. Máy đã có database từ trước chỉ cần chạy `lenhcosodulieu.sql` và `upd1_2.sql` (hoặc bấm đúp lại `TaoDatabase.bat`, dữ liệu cũ giữ nguyên).
 
 Dùng SSMS: kết nối tới `.\SQLEXPRESS`, mở từng file và bấm Execute.
 
-Hoặc dùng dòng lệnh:
+Hoặc dùng dòng lệnh (giữ tham số `-I`, thiếu nó thì `upd1_2.sql` không tạo được chỉ mục):
 
 ```powershell
-sqlcmd -S .\SQLEXPRESS -E -C -f 65001 -i StudyCafe_Ver1\Database\schema.sql
-sqlcmd -S .\SQLEXPRESS -E -C -f 65001 -i StudyCafe_Ver1\Database\seed.sql
-sqlcmd -S .\SQLEXPRESS -E -C -f 65001 -i StudyCafe_Ver1\Database\lenhcosodulieu.sql
-sqlcmd -S .\SQLEXPRESS -E -C -f 65001 -i StudyCafe_Ver1\Database\upd1_2.sql
+sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -i StudyCafe_Ver1\Database\schema.sql
+sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -i StudyCafe_Ver1\Database\seed.sql
+sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -i StudyCafe_Ver1\Database\lenhcosodulieu.sql
+sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -i StudyCafe_Ver1\Database\upd1_2.sql
 ```
 
 - `schema.sql` tạo database `StudyCafe`, các bảng và thủ tục bản đầu. Nếu database đã tồn tại, script dừng lại và không thay đổi gì.
@@ -228,13 +231,14 @@ PIN quầy dùng thử: nhân viên (Kiệt, Mã NV 2) `1234`, quản lý (Minh,
 
 ## Quy tắc nghiệp vụ
 
-Các quy tắc dưới đây được kiểm tra trong thủ tục SQL nên luôn đúng, kể cả khi nhiều máy thao tác cùng lúc.
+Phần lớn quy tắc về đặt chỗ, tiền và quyền được kiểm tra trong thủ tục SQL nên đúng cả khi nhiều máy thao tác cùng lúc; các gợi ý và kiểm tra nhập liệu trên form nằm ở ứng dụng.
 
 **Đặt chỗ**
 
 - Giờ nhận đặt: từ ca sớm nhất đến ca muộn nhất trong bảng `CaLam` (mặc định 07:00 đến 23:00), giờ bắt đầu và kết thúc theo mốc 30 phút, trong cùng ngày. Đặt trước tối đa 14 ngày.
 - Một khách (cùng SĐT) không giữ hai chỗ trùng giờ.
 - Không đặt giờ đã qua.
+- Không đặt đè lên khách đang ngồi: giờ bắt đầu phải sau thời điểm hiện tại ít nhất 30 phút và không trước giờ khách dự kiến về.
 - Hai lịch trên cùng một chỗ bị coi là trùng khi `bắt đầu mới < kết thúc cũ` và `kết thúc mới > bắt đầu cũ`. Lịch nối đuôi nhau (ví dụ 9:00–10:00 và 10:00–11:00) vẫn hợp lệ.
 - Số người không vượt quá sức chứa của chỗ hoặc phòng.
 - Số điện thoại khách gồm ít nhất 8 chữ số. Số chưa có trong hệ thống thì phải nhập họ tên để tạo khách mới.
@@ -250,6 +254,8 @@ Các quy tắc dưới đây được kiểm tra trong thủ tục SQL nên luô
 - Khách đến thẳng: chọn chỗ đang trống; không nhận vào chỗ có lịch đặt bắt đầu trong 30 phút tới hoặc đang trong 15 phút giữ chỗ. Chỗ có lịch đặt muộn hơn trong ngày thì app nhắc giờ khách phải trả chỗ; hẹn về muộn hơn giờ đó bị từ chối, chọn "Chưa rõ" thì vẫn vào được.
 - Khách đến thẳng có tên thì phải có SĐT; không có SĐT thì để trống cả tên (khách vãng lai).
 - Mỗi chỗ chỉ có tối đa một phiên đang mở.
+- Chỉ check-in trong giờ mở cửa.
+- Khách đến sớm không vào được chỗ còn đang giữ cho lịch khác; có thể chuyển sang chỗ trống khác.
 - Check-in tạo một phiên ngồi và một hóa đơn trống.
 
 **Gọi món**
@@ -259,7 +265,7 @@ Các quy tắc dưới đây được kiểm tra trong thủ tục SQL nên luô
 
 **Tính tiền và check-out**
 
-- Giá giờ: chỗ ngồi chung 20.000đ/giờ; phòng 80.000đ, 110.000đ, 160.000đ/giờ (giá đổi được trong bảng `ChoNgoi`).
+- Giá giờ: chỗ ngồi chung 20.000đ/giờ; phòng 50.000đ, 80.000đ, 110.000đ, 140.000đ, 160.000đ/giờ (giá đổi được trong bảng `ChoNgoi`).
 - Ngồi tới 30 phút tính 30 phút; sau đó làm tròn lên mỗi 30 phút, mỗi mốc cho 5 phút ân hạn (ví dụ 1 giờ 04 phút tính 1 giờ, 1 giờ 06 phút tính 1 giờ 30). Quy tắc nằm ở `dbo.fn_sophuttinhtien` (SQL) và `Billing.ChargedMinutes` (`Business/Models.cs`), hai chỗ phải luôn giống nhau.
 - Gói thành viên còn hạn chỉ áp dụng cho chỗ ngồi chung: gói theo ngày miễn tiền chỗ; gói theo giờ trừ giờ trong gói trước, thiếu bao nhiêu thì tính tiền phần thiếu.
 - Số tiền luôn do database tính. Nếu từ lúc xem hóa đơn đến lúc bấm thanh toán số tiền đã đổi (qua mốc giờ mới hoặc có món mới) thì bị từ chối, phải xem lại. Một phiên không thanh toán được hai lần.
@@ -268,6 +274,7 @@ Các quy tắc dưới đây được kiểm tra trong thủ tục SQL nên luô
 - Số nhập vào: số lượng và phần trăm chỉ nhận chữ số; ô tiền của voucher, khuyến mãi, đối chiếu ca nhận `20000` hoặc `20.000`, từ chối số lẻ như `7.5`.
 - Giỏ món lấy giá mới mỗi lần trang tải lại; món ngừng bán tự rời giỏ, có thông báo.
 - Hình thức thanh toán: tiền mặt, chuyển khoản, thẻ.
+- Đơn quầy không tự áp khuyến mãi, chỉ giảm bằng voucher.
 - Khuyến mãi: database chọn **một** khuyến mãi hợp lệ giảm nhiều nhất (đang bật, đúng ngày và khung giờ, đủ hóa đơn tối thiểu, khách có gói còn hạn nếu chỉ cho thành viên). Mỗi hóa đơn chỉ một loại giảm: khuyến mãi **hoặc** voucher; có cả hai thì app chọn sẵn cái giảm nhiều hơn, khách đổi được. Cùng một hàm `fn_khuyenmai` / `fn_phieu` dùng cho xem trước và chốt hóa đơn nên số tiền luôn khớp. `HoaDon.GiamGia` lưu số đã giảm, `HoaDon.TienKM` lưu riêng phần khuyến mãi.
 
 **Nhân viên, PIN và gói**
@@ -276,11 +283,12 @@ Các quy tắc dưới đây được kiểm tra trong thủ tục SQL nên luô
 - Đối chiếu ca: đơn của một nhân viên tính vào ca được phân có giờ bắt đầu gần nhất trước giờ bán (trước ca đầu thì vào ca đầu); không được phân ca thì vẫn hiện ở dòng "Chưa phân ca". Mỗi người giữ tiền riêng; chỉ đối chiếu tiền mặt. Kết quả = tiền đếm được − (tiền đầu ca + tiền mặt bán được). Đã chốt thì khóa phân ca của (người, ngày) đó; chưa có nút hủy chốt, nhưng chốt lại số tiền thì được. Dòng "Chưa phân ca" chốt thẳng được (lưu với ca 0).
 - PIN băm PBKDF2 như mật khẩu. Sai PIN hoặc sai mật khẩu 5 lần liên tiếp thì khóa 1 phút (đếm trong database, hai bộ đếm riêng). Quản lý mở khóa quầy bằng PIN cũng chỉ vào màn hình quầy; vào khu quản lý phải đăng nhập ở tab Quản lý.
 - Mỗi nhân viên chỉ có một lượt chấm công đang mở: vào ca hai lần hoặc tan ca khi chưa vào ca bị từ chối.
+- Nhân viên đã ngừng không thao tác được ở quầy. Người quên tan ca được quản lý chốt giờ ra ở trang Nhân viên & ca; cho nghỉ thì lượt đang mở tự chốt.
 - Bán gói: bắt đầu hôm nay, hết hạn sau số ngày của gói, số giờ còn lại bằng số giờ của gói (gói theo ngày không có giờ). Tiền gói ghi vào `HoaDon` loại `Goi` (đã thanh toán) để báo cáo doanh thu chỉ cần cộng một bảng.
 
 ## Cơ sở dữ liệu
 
-Cơ sở dữ liệu theo ERD của nhóm, gồm 14 bảng:
+Cơ sở dữ liệu gồm 19 bảng: 14 bảng theo ERD của nhóm và 5 bảng thêm ở các bản sau.
 
 | Bảng | Nội dung |
 |---|---|
@@ -290,9 +298,13 @@ Cơ sở dữ liệu theo ERD của nhóm, gồm 14 bảng:
 | `ChoNgoi` | Chỗ ngồi chung (`Cho`) và phòng nhóm (`Phong`), sức chứa, giá giờ |
 | `DatCho` | Lịch đặt, trạng thái `DaDat` / `DaNhan` / `DaHuy` / `KhongDen` |
 | `PhienSuDung` | Phiên ngồi, trạng thái `DangDung` / `DaDong` |
-| `HoaDon` | Một hóa đơn cho mỗi phiên, trạng thái `Mo` / `DaTT` |
+| `HoaDon` | Hóa đơn của phiên, đơn quầy hoặc bán gói, trạng thái `Mo` / `DaTT` |
 | `LoaiMon`, `Mon`, `ChiTietHoaDon` | Thực đơn và các món đã gọi |
 | `GoiThanhVien`, `DangKyGoi` | Gói thành viên và gói khách đã mua |
+| `ChamCong` | Giờ vào ca, tan ca |
+| `KhuyenMai` | Khuyến mãi |
+| `LoPhieu`, `Phieu` | Đợt voucher và từng mã |
+| `DoiChieuCa` | Kết quả đối chiếu tiền mặt theo ca |
 
 Thủ tục lưu trữ:
 
@@ -313,14 +325,18 @@ Thủ tục lưu trữ:
 | `sp_taophieu`, `sp_batlophieu` | Tạo đợt voucher, bật / tắt đợt (quản lý) |
 | `fn_phieu`, `sp_xemphieu` | Kiểm tra một mã và tính số giảm (chưa gạch mã) |
 | `fn_donca`, `sp_doichieuca` | Xếp đơn vào ca; chốt tiền mặt của một ca (quản lý) |
+| `sp_taodonquay`, `sp_doitrangthaipha` | Tạo đơn quầy, cấp thẻ rung; chuyển bước pha chế |
+| `sp_giahan` | Gia hạn giờ cho phiên đang mở |
+| `sp_chottanca` | Quản lý chốt giờ ra cho người quên tan ca |
+| `sp_kiemtranhanvien` | Chặn nhân viên đã ngừng thao tác ở quầy |
 
-`sp_DatCho` và `sp_CheckIn` có trong `schema.sql` nhưng bản đang dùng là bản trong `lenhcosodulieu.sql` (ghi đè bản cũ).
+`sp_DatCho`, `sp_CheckIn`, `sp_HuyDat`, `sp_xemhoadon` và `sp_chothoadon` có bản cũ trong `schema.sql` hoặc `lenhcosodulieu.sql`; bản đang dùng là bản trong `upd1_2.sql` (ghi đè).
 
 Bản UPD1.2 thêm bảng `ChamCong` (chấm công) và `KhuyenMai`, cột `NhanVien.PinHash`, `HoaDon.MaKM`, `HoaDon.TienKM`, `DangKyGoi.MaHD`. Bản Khu Quản lý thêm bảng `LoPhieu`, `Phieu` (voucher) và `DoiChieuCa`.
 
 Đã có database từ trước thì chạy lại `TaoDatabase.bat` (hoặc `upd1_2.sql`) trước khi mở bản app mới, nếu không trang Order, Check-out và Gói & KM sẽ báo lỗi.
 
-Các thủ tục báo lỗi bằng mã 50001 đến 50044 (50034 mã voucher không tồn tại, 50035 đã dùng, 50036 hết hạn / chưa tới ngày / đã tắt, 50037 ngày đã chốt tiền nên không đổi phân ca, 50038 số phải thu đã đổi từ lúc mở trang, 50040 đặt ngoài giờ mở cửa, 50041 nhân viên đã ngừng, 50043 giờ đặt không đúng mốc 30 phút, 50044 check-in ngoài giờ mở cửa). Ứng dụng dịch các mã này sang câu thông báo tiếng Anh hoặc tiếng Việt trong hàm `Db.Describe` (`Business/Db.cs`). Danh sách mã lỗi có ở đầu phần thủ tục trong `schema.sql` (50001–50011) và trong phần chú thích của `lenhcosodulieu.sql` (50012–50016 ở đầu file, 50017–50019 ở phần đặt chỗ đợt 1) và trong `upd1_2.sql` (50020 gia hạn quá giờ đóng cửa, 50021 gia hạn đè lịch đặt kế tiếp, 50042 khách vãng lai hẹn về muộn hơn lịch kế tiếp, 50022 hết thẻ rung, 50023 đơn rỗng, 50024 món ngừng bán, 50025 sai bước pha chế, 50026 chỉ chủ quán, 50027 PIN đang bị khóa, 50028 đã vào ca, 50029 chưa vào ca, 50030 trùng SĐT khách, 50031 trùng tên đăng nhập, 50032 tự ngừng tài khoản của mình, 50033 dữ liệu nhập không hợp lệ).
+Các thủ tục báo lỗi bằng mã 50001 đến 50044 (50034 mã voucher không tồn tại, 50035 đã dùng, 50036 hết hạn / chưa tới ngày / đã tắt, 50037 ngày đã chốt tiền nên không đổi phân ca, 50038 số phải thu đã đổi từ lúc mở trang, 50039 mật khẩu đang bị khóa, 50040 đặt ngoài giờ mở cửa, 50041 nhân viên đã ngừng, 50043 giờ đặt không đúng mốc 30 phút, 50044 check-in ngoài giờ mở cửa). Ứng dụng dịch các mã này sang câu thông báo tiếng Anh hoặc tiếng Việt trong hàm `Db.Describe` (`Business/Db.cs`). Danh sách mã lỗi có ở đầu phần thủ tục trong `schema.sql` (50001–50011) và trong phần chú thích của `lenhcosodulieu.sql` (50012–50016 ở đầu file, 50017–50019 ở phần đặt chỗ đợt 1) và trong `upd1_2.sql` (50020 gia hạn quá giờ đóng cửa, 50021 gia hạn đè lịch đặt kế tiếp, 50042 khách vãng lai hẹn về muộn hơn lịch kế tiếp, 50022 hết thẻ rung, 50023 đơn rỗng, 50024 món ngừng bán, 50025 sai bước pha chế, 50026 chỉ chủ quán, 50027 PIN đang bị khóa, 50028 đã vào ca, 50029 chưa vào ca, 50030 trùng SĐT khách, 50031 trùng tên đăng nhập, 50032 tự ngừng tài khoản của mình, 50033 dữ liệu nhập không hợp lệ).
 
 Muốn tạo lại database từ đầu (sẽ mất toàn bộ dữ liệu):
 
@@ -340,6 +356,8 @@ StudyCafe/
 ├── TaoDatabase.bat                Bấm đúp để tạo database trên máy mới
 ├── NGUON_ANH.md                   Nguồn, tác giả và giấy phép của ảnh trong ứng dụng
 ├── image_demo/                    Ảnh màn hình dùng trong README
+├── PROMPT_UPD1.2.md               Đề bài của bản UPD1.2
+├── checks/RulesCheck/             Kiểm tra các luật C# thuần
 └── StudyCafe_Ver1/
     ├── App.xaml.cs                Khởi động app, form đăng nhập đè lên Dashboard, khóa cỡ cửa sổ, tự khóa quầy sau 5 phút
     ├── AppShell.xaml.cs           Khai báo các trang: Tổng quan, Đặt chỗ, Order, Khách, các trang quản lý
@@ -347,6 +365,7 @@ StudyCafe/
     ├── Business/                  Lớp 2 – nghiệp vụ
     │   ├── Db.cs                  Toàn bộ câu SQL, lời gọi thủ tục, dịch mã lỗi, kiểm tra mật khẩu
     │   ├── Models.cs              Các kiểu dữ liệu hiển thị, quy tắc tính giờ (Billing)
+    │   ├── Rules.cs               Luật C# thuần: đọc số nhập, chọn voucher / khuyến mãi, giỏ món
     │   └── AppState.cs            Ngôn ngữ, người đứng quầy, quản lý đang mở khu quản lý, định dạng tiền và thời gian
     ├── Database/                  Lớp 1 – truy cập dữ liệu và script SQL
     │   ├── Database.cs            Kết nối SQL Server (tự dò máy chủ), tham số, transaction
@@ -390,7 +409,7 @@ StudyCafe/
 
 Giao diện chỉ gọi hàm trong `Db.cs`, không viết câu SQL; `Db.cs` chỉ đi qua `Database.cs` để chạm tới SQL Server.
 
-Mọi trang sau đăng nhập kế thừa `AppPage` và chỉ cần viết hàm `BuildBodyAsync()`. Để giao diện đồng bộ, trang mới chỉ dùng các hàm trong `Theme.cs` (`CardBox`, `PrimaryButton`, `Field`, `Chip`...) và chữ song ngữ qua `AppState.L("English", "Tiếng Việt")`, không khai báo màu hay font riêng.
+Mọi trang chính sau đăng nhập (không tính các hộp như Check-in, Check-out, Bán gói) kế thừa `AppPage` và chỉ cần viết hàm `BuildBodyAsync()`. Để giao diện đồng bộ, trang mới chỉ dùng các hàm trong `Theme.cs` (`CardBox`, `PrimaryButton`, `Field`, `Chip`...) và chữ song ngữ qua `AppState.L("English", "Tiếng Việt")`, không khai báo màu hay font riêng.
 
 ## Kiểm thử
 
@@ -427,7 +446,7 @@ dotnet run --project checks/RulesCheck
 - Check-out: tính tối thiểu 30 phút; số tiền đổi so với lúc xem thì bị từ chối; thanh toán hai lần bị từ chối; trừ đúng giờ gói thành viên.
 - UPD1.2: có đủ 5 phòng, Phòng 4 và Phòng 5 đúng sức chứa và giá.
 - UPD1.2 B: mỗi loại món mới có ít nhất 4 món; đơn quầy cấp thẻ 1, 2…; sai tổng tiền, đơn rỗng, sai bước pha bị từ chối; giao xong thì thẻ được dùng lại; hết 30 thẻ bị từ chối; check-in lưu giờ dự kiến về; khách vãng lai hẹn về muộn hơn lịch kế tiếp bị từ chối; gia hạn đè lịch kế tiếp hoặc quá giờ đóng cửa bị từ chối; gia hạn phiên từ lịch đặt kéo dài luôn lịch đó; khách quá giờ thì gia hạn tính từ lúc bấm.
-- UPD1.2 C: có PIN dùng thử; sai PIN hoặc mật khẩu 5 lần thì khóa, lúc khóa nhập đúng cũng bị từ chối; vào ca hai lần và tan ca khi chưa vào ca bị từ chối; thêm khách trùng SĐT bị từ chối; nhân viên sửa thực đơn bị từ chối; chủ quán tự ngừng tài khoản bị từ chối; bán gói tạo đúng đăng ký (60 ngày, 20 giờ) và hóa đơn loại `Goi`, sai giá bị từ chối; khuyến mãi chọn đúng một cái giảm nhiều nhất (không cộng dồn, bỏ qua khuyến mãi ngoài giờ, chưa đủ hóa đơn tối thiểu, chỉ thành viên, đang tắt); chốt hóa đơn lưu đúng khuyến mãi + giảm tay; khuyến mãi ngoài khung giờ không áp dụng.
+- UPD1.2 C: có PIN dùng thử; sai PIN hoặc mật khẩu 5 lần thì khóa, lúc khóa nhập đúng cũng bị từ chối; vào ca hai lần và tan ca khi chưa vào ca bị từ chối; thêm khách trùng SĐT bị từ chối; nhân viên sửa thực đơn bị từ chối; chủ quán tự ngừng tài khoản bị từ chối; bán gói tạo đúng đăng ký (60 ngày, 20 giờ) và hóa đơn loại `Goi`, sai giá bị từ chối; khuyến mãi chọn đúng một cái giảm nhiều nhất (không cộng dồn, bỏ qua khuyến mãi ngoài giờ, chưa đủ hóa đơn tối thiểu, chỉ thành viên, đang tắt); chốt hóa đơn lưu đúng khuyến mãi, giảm tay bị từ chối; khuyến mãi ngoài khung giờ không áp dụng.
 - Sửa 30/12: chỗ đang giữ cho lịch khác thì khách đến sớm không vào được; giờ đặt lẻ mốc 30 phút và check-in ngoài giờ mở cửa bị từ chối; nhân viên đã ngừng không đặt, hủy, gia hạn, pha chế, thêm hay sửa khách được; phút ngồi không bị dư 1 phút; quản lý chốt giờ ra cho người quên tan ca, cho nghỉ thì lượt chấm công đang mở tự chốt.
 
 Script cần `sqlcmd` (đi kèm SSMS hoặc cài riêng). Nếu SQL Server không phải `.\SQLEXPRESS`, thêm tham số `-Server <tên máy chủ>`.
@@ -438,7 +457,7 @@ Chạy tay trên app, cả tiếng Việt và tiếng Anh. Cột cuối ghi lầ
 
 | Nghiệp vụ | Các bước | Kết quả mong đợi | Đã kiểm tra |
 |---|---|---|---|
-| Đăng nhập | Nhập `nhanvien` / `staff`, bấm Đăng nhập; thử sai mật khẩu | Đúng: vào Tổng quan, menu quầy có tab Quản lý, không có số doanh thu. Sai: hộp thoại báo lỗi, form giữ nguyên | Có (UPD1.1; UPD1.2 D thử lại bằng tài khoản chủ quán, bản EN) |
+| Đăng nhập | Nhập `nhanvien` / `staff@123`, bấm Đăng nhập; thử sai mật khẩu | Đúng: vào Tổng quan, menu quầy có tab Quản lý, không có số doanh thu. Sai: hộp thoại báo lỗi, giữ tên đăng nhập, xóa mật khẩu | Có (UPD1.1; UPD1.2 D thử lại bằng tài khoản chủ quán, bản EN) |
 | PIN quầy | Đăng nhập quầy bằng PIN → chọn Kiệt → 1234; thử PIN sai | Đúng: vào làm việc. Sai: báo sai PIN; sai 5 lần thì khóa 1 phút | Có (UPD1.2 C, D) |
 | Đổi người không đăng xuất | Bấm Khóa → chọn Minh → 9999 | Đang ở quầy thì ở nguyên trang (menu quầy); đang ở khu quản lý thì về Tổng quan | Có (UPD1.2 C, D) |
 | Tự khóa | Đăng nhập, để yên 5 phút | Màn hình khóa hiện lại | Có (UPD1.2 D, 18/12: khóa sau 5 phút) |
@@ -446,11 +465,11 @@ Chạy tay trên app, cả tiếng Việt và tiếng Anh. Cột cuối ghi lầ
 | Đặt phòng | Chọn Phòng nhóm → nhập số người (hoặc − / +) → chọn phòng | Chỉ phòng đủ sức chứa bấm được; nhóm nhỏ chọn phòng lớn thì app nhắc | Có (UPD1.2 A; nút − / + ở D) |
 | Đổi / hủy lịch | Ở danh sách lịch bấm Đổi lịch hoặc Hủy | Hủy có bước xác nhận; lịch đổi trạng thái | Có (UPD1.2 A) |
 | Check-in từ lịch đặt | Bấm Check-in ở lịch trong khung 30 phút trước đến 15 phút sau giờ đặt | Chỗ thành Đang dùng; chỗ còn người thì app đề nghị chuyển chỗ khác | Có (UPD1.1) |
-| Check-in khách đến thẳng | Tổng quan → Check-in → Xếp chỗ tự động hoặc chọn chỗ → chọn giờ về → Xác nhận | Phiên mới ở bảng "Chỗ đang có khách" có giờ về | Có (UPD1.2 B) |
-| Order tại chỗ | Order → chọn chỗ → + Thêm món, ghi chú nhanh → Ghi vào chỗ | Món hiện ở hóa đơn của chỗ; món ngừng bán bị từ chối | Có (UPD1.2 B) |
-| Đơn quầy | Order → Đơn quầy → chọn món, hình thức → Thu tiền → Bắt đầu pha → Xong → Đã giao | Cấp thẻ rung 1–30; thẻ được dùng lại sau khi giao | Có (UPD1.2 B) |
-| Gia hạn | Ở bảng "Chỗ đang có khách" bấm +30p / +1 giờ | Giờ về tăng; quá giờ đóng cửa hoặc đè lịch kế tiếp thì báo lỗi | Có (UPD1.2 B) |
-| Check-out | Bấm Check-out → xem hóa đơn (khuyến mãi tự áp) → chọn hình thức → Thanh toán → Lưu phiếu | Số tiền khớp phiếu; không có ô giảm tay; chỗ được trả | Có (UPD1.2 C) |
+| Check-in khách đến thẳng | Tổng quan → Check-in → Xếp chỗ tự động hoặc chọn chỗ → chọn giờ về → Check-in · tên chỗ | Phiên mới ở bảng "Phiên đang mở" có giờ về | Có (UPD1.2 B) |
+| Order tại chỗ | Order → chọn chỗ → + Thêm món, ghi chú nhanh → Thêm vào hóa đơn | Món hiện ở hóa đơn của chỗ; món ngừng bán bị từ chối | Có (UPD1.2 B) |
+| Đơn quầy | Order → Đơn quầy → chọn món, hình thức → Thanh toán & phát thẻ → xác nhận đã thu tiền → Bắt đầu pha → Xong → Đã giao | Cấp thẻ rung 1–30; thẻ được dùng lại sau khi giao | Có (UPD1.2 B) |
+| Gia hạn | Ở bảng "Phiên đang mở" bấm +30p / +1 giờ | Giờ về tăng; quá giờ đóng cửa hoặc đè lịch kế tiếp thì báo lỗi | Có (UPD1.2 B) |
+| Check-out | Bấm Check-out → xem hóa đơn (khuyến mãi tự áp) → chọn hình thức → Thanh toán → Lưu hóa đơn (.txt) | Số tiền khớp phiếu; không có ô giảm tay; chỗ được trả | Có (UPD1.2 C) |
 | Thêm khách | Khách & gói → + Thêm khách → tên, SĐT → Thêm khách | Khách mới được chọn; SĐT trùng bị từ chối | Có (UPD1.2 C) |
 | Bán gói | Khách & gói → Bán gói (hoặc nút ở Tổng quan; chỉ ở quầy) → SĐT, gói, hình thức → Bán | Có bước xác nhận; thông báo "Đã bán gói …, hết hạn …" tự tắt; gói hiện "Còn hạn"; tiền vào Doanh thu | Có (UPD1.2 C); thông báo tự tắt **chưa** |
 | Vào ca / tan ca | Thông tin của tôi → Mã NV 2 + PIN 1234 → Vào ca → Tan ca | Hiện "Đang trong ca từ …"; giờ làm tuần / tháng tăng | Vào ca có (UPD1.2 C); tan ca **chưa** |
@@ -473,14 +492,14 @@ Chạy tay trên app, cả tiếng Việt và tiếng Anh. Cột cuối ghi lầ
 | Báo sai tên đăng nhập hoặc mật khẩu dù nhập đúng | Kiểm tra đã chạy `seed.sql`; tài khoản có `TrangThai = 1` trong bảng `NhanVien`. |
 | Build báo không chép được `StudyCafe_Ver1.exe` | Ứng dụng đang mở. Đóng hết cửa sổ Study Café rồi build lại. |
 | Một chỗ hiện "Đang dùng" mãi | Khách chưa được check-out. Bấm vào chỗ đó trên sơ đồ hoặc nút "Check-out" ở bảng Phiên đang mở để thanh toán và trả chỗ. |
-| Thanh toán báo "Số tiền đã thay đổi" | Vừa qua mốc 30 phút mới hoặc có người gọi thêm món. Xem lại hóa đơn rồi bấm thanh toán lần nữa. |
-| Lỗi thiếu thủ tục `sp_xemhoadon` / `sp_chothoadon` | Database tạo từ trước bản UPD1.1. Bấm đúp lại `TaoDatabase.bat` hoặc chạy `lenhcosodulieu.sql`. |
+| Thanh toán báo "Số tiền đã thay đổi" | Vừa qua mốc 30 phút mới hoặc có người gọi thêm món, hoặc giá món vừa đổi. Xem lại hóa đơn rồi bấm thanh toán lần nữa. |
+| Lỗi thiếu thủ tục `sp_xemhoadon` / `sp_chothoadon` | Database tạo từ trước bản UPD1.1. Bấm đúp lại `TaoDatabase.bat` hoặc chạy `lenhcosodulieu.sql` rồi `upd1_2.sql` (sqlcmd cần `-I`). |
 | Trang Đặt chỗ báo hôm nay đã hết giờ nhận đặt | Sau 22:30 không còn mốc giờ nào trong ngày; chọn ngày khác. |
 | Chạy script báo `Invalid column name 'ngayhethan'` (hoặc `tengoi`, `dongia`) | SQL Server cài collation tiếng Việt, coi "th", "ng" là một chữ cái nên tên cột phải viết đúng hoa thường. Đã sửa trong `lenhcosodulieu.sql`: lấy bản mới rồi bấm đúp lại `TaoDatabase.bat`. Script SQL mới phải viết tên bảng, cột đúng như `schema.sql`. |
 
 ## Hướng phát triển
 
-Các việc còn lại được đánh dấu `TODO [...]` trong code (tìm bằng Ctrl+F hoặc mở View, Task List trong Visual Studio):
+Một số việc có đánh dấu `TODO [...]` trong code (điều hướng, chuông thông báo, ảnh đại diện, ca làm, ảnh phòng; tìm bằng Ctrl+F hoặc mở View, Task List trong Visual Studio). Các việc khác chưa đánh dấu.
 
 1. **In hóa đơn** thẳng ra máy in (hiện lưu file `.txt` rồi in bằng Notepad).
 2. Các trang Sơ đồ chỗ và Hóa đơn (đã ẩn khỏi menu ở UPD1.2 D); thêm / sửa loại gói thành viên.
@@ -490,7 +509,7 @@ Các việc còn lại được đánh dấu `TODO [...]` trong code (tìm bằn
 6. Đưa chuỗi kết nối ra file cấu hình khi database nằm trên máy khác.
 7. Đặt món trước khi khách đến.
 
-Kế hoạch chi tiết cho bản tiếp theo nằm trong `PROMPT_UPD1.2.md`.
+`PROMPT_UPD1.2.md` là đề bài của bản UPD1.2 (đã làm), giữ lại để tham khảo.
 
 ## Lưu ý bảo mật
 
