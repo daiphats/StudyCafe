@@ -761,4 +761,33 @@ exec sp_vaoca 2;
 exec sp_luunhanvien 1, 2, @tennv, null, @tk, null, 2, 0;
 if exists (select 1 from ChamCong where MaNV = 2 and GioRa is null) throw 51092, 'FAIL: cho nghi ma ca van mo', 1;
 exec sp_luunhanvien 1, 2, @tennv, null, @tk, null, 2, 1;
+declare @c93 int = (select min(MaCho) from ChoNgoi c where HoatDong = 1
+    and not exists (select 1 from PhienSuDung p where p.MaCho = c.MaCho and p.TrangThai = 'DangDung')
+    and not exists (select 1 from DatCho d where d.MaCho = c.MaCho and d.TrangThai = 'DaDat'));
+-- 51094: lịch quá giờ giữ chỗ (khách không đến) không được chặn gia hạn
+exec sp_CheckIn @MaNV = 1, @MaCho = @c93;
+declare @p94 int = (select MaPhien from PhienSuDung where MaCho = @c93 and TrangThai = 'DangDung');
+insert DatCho (MaCho, MaKH, GioBD, GioKT, SoNguoi) values (@c93, 1, dateadd(minute, -20, sysdatetime()), dateadd(minute, 40, sysdatetime()), 1);
+set @err = 0;
+begin try exec sp_giahan @MaPhien = @p94, @phut = 30; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 0 throw 51094, 'FAIL: lich qua gio chan gia han', 1;
+
+-- 51095: vãng lai hẹn về sau giờ đóng cửa (cùng ngày) bị từ chối (50045). bỏ qua nếu đang sát nửa đêm
+declare @n95 datetime2(0) = sysdatetime();
+if cast(dateadd(minute, 10, @n95) as date) = cast(@n95 as date)
+begin
+    update CaLam set GioBD = '00:00', GioKT = cast(dateadd(minute, 5, @n95) as time(0));
+    declare @c95 int = (select min(MaCho) from ChoNgoi c where HoatDong = 1
+        and not exists (select 1 from PhienSuDung p where p.MaCho = c.MaCho and p.TrangThai = 'DangDung')
+        and not exists (select 1 from DatCho d where d.MaCho = c.MaCho and d.TrangThai = 'DaDat'));
+    declare @tre95 datetime2(0) = dateadd(minute, 8, @n95);
+    set @err = 0;
+    begin try exec sp_CheckIn @MaNV = 1, @MaCho = @c95, @GioDuKienRa = @tre95; end try
+    begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+    if @err <> 50045 throw 51095, 'FAIL: hen ve sau gio dong cua', 1;
+    declare @dung95 datetime2(0) = dateadd(minute, 3, @n95);
+    exec sp_CheckIn @MaNV = 1, @MaCho = @c95, @GioDuKienRa = @dung95;
+    update CaLam set GioKT = '23:59:59';
+end
 PRINT 'ALL TESTS PASSED';

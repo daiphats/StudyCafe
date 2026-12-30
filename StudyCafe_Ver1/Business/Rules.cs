@@ -23,6 +23,13 @@ public static class Rules
         return digits.Length <= 12 ? long.Parse(digits) : null;
     }
 
+    /// Mật khẩu từ 6 ký tự; khi sửa nhân viên được để trống để giữ mật khẩu cũ.
+    public static bool PasswordOk(bool adding, string password) => password.Length >= 6 || (!adding && password.Length == 0);
+
+    /// Đổi lịch: trả về giờ cũ nếu form không giữ được đúng giờ đó (để báo người dùng), còn giữ được thì null.
+    public static DateTime? MovedFrom(DateTime booked, DateTime day, TimeSpan start, List<TimeSpan> slots) =>
+        day == booked.Date && slots.Contains(start) ? null : booked;
+
     /// Trừ voucher hay khuyến mãi tự động: choice là nút người bán đã bấm (null = lấy bên giảm nhiều hơn).
     /// Khuyến mãi hết giờ thì lựa chọn cũ hết nghĩa; giảm 0đ thì không dùng mã để mã còn nguyên.
     public static bool PickVoucher(decimal voucher, decimal promo, bool? choice) =>

@@ -10,6 +10,13 @@ public abstract class AppPage : ContentPage
 
     int renderVersion;
 
+    /// Tăng mỗi khi người dùng máy thay đổi (đăng xuất, đổi người, rời khu quản lý).
+    public static int UserVersion;
+    int seenUserVersion;
+
+    /// Xóa những gì người trước gõ dở (form, giỏ món). Trang được giữ sống suốt lúc chạy nên phải tự xóa.
+    protected virtual void ResetState() { }
+
     protected AppPage()
     {
         Shell.SetNavBarIsVisible(this, false); // ẩn thanh tiêu đề mặc định
@@ -32,6 +39,7 @@ public abstract class AppPage : ContentPage
     public async Task ReloadAsync()
     {
         int version = ++renderVersion;
+        if (seenUserVersion != UserVersion) { seenUserVersion = UserVersion; ResetState(); }
         if (AppState.StaffId == 0) // chưa đăng nhập: không đọc database, để trống phía sau form đăng nhập
         {
             Content = null;
@@ -102,7 +110,7 @@ public abstract class AppPage : ContentPage
     }
 
     /// Chạy một thao tác ghi database; lỗi thì báo, xong thì tải lại trang và hiện thông báo ngắn done (mặc định "Đã lưu").
-    protected async Task<bool> TryAsync(Func<Task> action, string? done = null)
+    protected async Task<bool> TryAsync(Func<Task> action, string? done = null, Action? onSaved = null)
     {
         bool ok = true;
         try { await action(); }
@@ -112,7 +120,7 @@ public abstract class AppPage : ContentPage
             await Dialogs.AlertAsync(this, L("Not done", "Chưa thực hiện được"), Db.Describe(ex));
             if (await HandleStaffDisabledAsync(ex)) return false;
         }
-        if (ok) NextToast = done ?? L("Saved", "Đã lưu");
+        if (ok) { NextToast = done ?? L("Saved", "Đã lưu"); onSaved?.Invoke(); }
         await ReloadAsync();
         return ok;
     }

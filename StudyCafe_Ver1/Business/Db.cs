@@ -46,6 +46,7 @@ public static class Db
     /// </summary>
     public static string Describe(Exception ex) => ex is SqlException sql ? sql.Number switch
     {
+        2812 or 208 => AppState.L("The database is out of date. Run TaoDatabase.bat.", "Database chưa cập nhật. Hãy chạy TaoDatabase.bat."),
         50001 => AppState.L("This seat is not available.", "Chỗ này không dùng được."),
         50002 => AppState.L("End time must be after start time, on the same day.", "Giờ kết thúc phải sau giờ bắt đầu, trong cùng ngày."),
         50003 => AppState.L("The start time is in the past.", "Giờ bắt đầu đã qua."),
@@ -100,6 +101,7 @@ public static class Db
                             "Tài khoản của bạn đã ngừng hoạt động. Quầy sẽ khóa lại để nhân viên khác đăng nhập."),
         50043 => AppState.L("Start and end times must be on a 30-minute mark.", "Giờ bắt đầu và kết thúc phải đúng mốc 30 phút."),
         50044 => AppState.L("The café is closed now, so check-in is not available.", "Quán đang ngoài giờ mở cửa nên chưa check-in được."),
+        50045 => AppState.L("The leaving time is after closing time.", "Giờ dự kiến về sau giờ đóng cửa."),
         // UPD1.2 D: lỗi không lường trước: nói phải làm gì, không hiện câu lỗi kỹ thuật (câu gốc ghi ra cửa sổ Output khi chạy Debug)
         -1 or 2 or 53 or 258 or 4060 or 18456 or 233 or 10054 or 10060 or 11001 => AppState.L(
             "Can't reach the database. Check that SQL Server is running (or run TaoDatabase.bat), then try again.",

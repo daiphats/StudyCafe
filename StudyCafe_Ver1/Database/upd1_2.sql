@@ -202,6 +202,15 @@ begin
     select MaLo, TenLo, TienGiam from dbo.fn_phieu(@ma, sysdatetime(), @tong);
 end
 go
+-- c4: kiểm tra người gọi là chủ quán đang hoạt động (dùng đầu mỗi thủ tục của chủ quán)
+create or alter procedure sp_kiemtrachuquan @MaNVChu int
+as
+begin
+    set nocount on;
+    if not exists (select 1 from NhanVien where MaNV = @MaNVChu and MaVaiTro = 1 and TrangThai = 1)
+        throw 50026, 'chuquan', 1;
+end
+go
 -- @ma: mảng JSON các mã do app sinh, vd ["AB23CD45", ...]
 create or alter procedure sp_taophieu
     @MaNVChu int, @ten nvarchar(100), @loai varchar(10), @giatri decimal(12,0), @ngaybd date, @ngaykt date, @ma nvarchar(max)
@@ -288,16 +297,19 @@ begin
                   or not exists (select 1 from Mon m where m.MaMon = d.MaMon and m.DangBan = 1))
         throw 50024, 'mon', 1;
 
-    select @tong = sum(d.SoLuong * m.DonGia) from @dong d join Mon m on m.MaMon = d.MaMon;
+    begin tran;
+    -- holdlock: giá món và đợt voucher không đổi được cho tới khi đơn ghi xong
+    select @tong = sum(d.SoLuong * m.DonGia) from @dong d join Mon m with (holdlock) on m.MaMon = d.MaMon;
     if @maphieu is not null
     begin
+        declare @dangbat bit = (select l.DangBat from Phieu p with (updlock, holdlock)
+                                join LoPhieu l with (holdlock) on l.MaLo = p.MaLo where p.Ma = @maphieu);
         select @loi = Loi, @giam = TienGiam from dbo.fn_phieu(@maphieu, @luc, @tong);
         if @loi is not null throw @loi, 'phieu', 1;
         if @giam = 0 set @maphieu = null; -- không giảm được gì thì giữ mã cho lần sau
     end
     if @tong - @giam <> @tongdaxem throw 50013, 'tongdoi', 1;
 
-    begin tran;
         -- khóa riêng việc cấp thẻ: hai máy cùng tạo đơn thì máy sau chờ, không lấy trùng số
         exec sp_getapplock @Resource = 'StudyCafe_TheRung', @LockMode = 'Exclusive', @LockOwner = 'Transaction';
         select top 1 @the = n.so
@@ -352,6 +364,7 @@ begin
     declare @macho int, @madat int, @cu datetime2(0), @moi datetime2(0), @dong datetime2(0),
             @now datetime2(0) = sysdatetime();
     if @phut is null or @phut < 1 or @phut > 240 throw 50002, 'Gio', 1;
+    exec sp_capnhatkhongden; -- lịch khách không đến không được giữ chỗ nữa
 
     begin tran;
         select @macho = MaCho, @madat = MaDat, @cu = case when GioDuKienRa > @now then GioDuKienRa else @now end
@@ -426,6 +439,9 @@ begin
         end
         else if @GioDuKienRa is not null and @GioDuKienRa <= @now
             throw 50002, 'Gio', 1;
+        -- shortcut: chỉ so trong cùng ngày; hẹn về qua nửa đêm không chặn ở đây (app không tạo được giờ đó)
+        else if cast(@GioDuKienRa as date) = cast(@now as date) and cast(@GioDuKienRa as time(0)) > @dong
+            throw 50045, 'QuaGioDong', 1;
 
         if not exists (select 1 from ChoNgoi with (updlock, holdlock) where MaCho = @MaCho and HoatDong = 1)
             throw 50001, 'Cho', 1;
@@ -536,6 +552,7 @@ go
      50039 mật khẩu đang bị khóa (sai 5 lần)
      50040 khung giờ đặt ngoài giờ mở cửa    50041 nhân viên đã ngừng hoạt động
      50043 giờ đặt không đúng mốc 30 phút    50044 check-in ngoài giờ mở cửa
+     50045 hẹn về sau giờ đóng cửa
    ===================================================================================================== */
 
 -- c1: PIN quầy
@@ -670,15 +687,6 @@ begin
 end
 go
 
--- c4: kiểm tra người gọi là chủ quán đang hoạt động (dùng đầu mỗi thủ tục của chủ quán)
-create or alter procedure sp_kiemtrachuquan @MaNVChu int
-as
-begin
-    set nocount on;
-    if not exists (select 1 from NhanVien where MaNV = @MaNVChu and MaVaiTro = 1 and TrangThai = 1)
-        throw 50026, 'chuquan', 1;
-end
-go
 
 -- thêm (@MaNV null) hoặc sửa nhân viên. @MatKhauHash null khi sửa = giữ mật khẩu cũ.
 create or alter procedure sp_luunhanvien

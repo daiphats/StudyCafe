@@ -35,7 +35,7 @@ public static class Billing
         minutes <= 30 ? 30 : (int)Math.Ceiling((minutes - 5) / 30.0) * 30;
 
     public static decimal SeatFee(int minutes, decimal pricePerHour) =>
-        Math.Round(ChargedMinutes(minutes) * pricePerHour / 60);
+        Math.Round(ChargedMinutes(minutes) * pricePerHour / 60, MidpointRounding.AwayFromZero);
 }
 
 /// Hóa đơn tạm tính lúc Check-out (đọc từ sp_xemhoadon).

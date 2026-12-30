@@ -34,4 +34,23 @@ Check(Rules.ToggleNote("Ít đá, Ít đường", "Không đá") == "Ít đườ
 Check(Rules.ToggleNote("Không đường, mang về", "Ít đường") == "mang về, Ít đường", "ghi-chu-it-thay-khong");
 Check(Rules.ToggleNote("Ít đá", "Size L") == "Ít đá, Size L", "ghi-chu-khac");
 
+// làm tròn tiền chỗ giống round() của SQL Server
+Check(Billing.SeatFee(30, 25001) == 12501, "lam-tron-nua-dong");
+
+// mật khẩu: tài khoản mới phải có từ 6 ký tự, khi sửa được để trống để giữ mật khẩu cũ
+Check(!Rules.PasswordOk(true, "") && !Rules.PasswordOk(false, "1") && !Rules.PasswordOk(true, "12345"), "mat-khau-ngan");
+Check(Rules.PasswordOk(false, "") && Rules.PasswordOk(true, "123456"), "mat-khau-ok");
+
+// BUG-14: đồng hồ máy chậm hơn database thì thời lượng không được âm
+AppState.Language = AppLanguage.Vietnamese;
+Check(AppState.Duration(TimeSpan.FromMinutes(-5)) == "0 phút" && AppState.Duration(TimeSpan.FromMinutes(75)) == "1 giờ 15", "thoi-luong-am");
+
+// N-02: đổi lịch mà giờ cũ không còn chọn được thì phải trả về giờ cũ để báo
+var homNay = new DateTime(2026, 12, 30);
+var gioTrong = new List<TimeSpan> { TimeSpan.FromHours(9), TimeSpan.FromHours(10) };
+var lich = homNay.AddHours(9);
+Check(Rules.MovedFrom(lich, homNay, TimeSpan.FromHours(9), gioTrong) == null, "gio-cu-con-chon-duoc");
+Check(Rules.MovedFrom(homNay.AddHours(8), homNay, TimeSpan.FromHours(8), gioTrong) == homNay.AddHours(8), "gio-cu-da-qua");
+Check(Rules.MovedFrom(lich.AddDays(-1), homNay, TimeSpan.FromHours(9), gioTrong) == lich.AddDays(-1), "ngay-cu-da-qua");
+
 Console.WriteLine("RULES OK");

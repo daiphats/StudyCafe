@@ -271,8 +271,8 @@ public class DashboardPage : AppPage
             Children =
             {
                 new Label { Text = room.Name, FontFamily = Theme.FontSemiBold, FontSize = 14, TextColor = Theme.Text },
-                Theme.MutedLabel(L($"Up to {room.Capacity} people · {AppState.Money(room.PricePerHour)}/h",
-                                   $"Tối đa {room.Capacity} người · {AppState.Money(room.PricePerHour)}/giờ"), 12)
+                Theme.MutedLabel(L($"Up to {room.Capacity} people\n{AppState.Money(room.PricePerHour)}/h",
+                                   $"Tối đa {room.Capacity} người\n{AppState.Money(room.PricePerHour)}/giờ"), 12)
             }
         };
         var top = new Grid { ColumnSpacing = 10, ColumnDefinitions = { new ColumnDefinition(new GridLength(48)), new ColumnDefinition(GridLength.Star) } };

@@ -11,6 +11,12 @@ public class ShiftCashPage : AppPage
     DateTime day = DateTime.Today;
     readonly Dictionary<(int, int), (string Float, string Counted)> typed = []; // giữ số đang gõ khi trang vẽ lại
 
+    protected override void ResetState()
+    {
+        typed.Clear();
+        day = DateTime.Today;
+    }
+
     protected override async Task<IEnumerable<View>> BuildBodyAsync()
     {
         if (!AppState.InManager) return OwnerOnly();

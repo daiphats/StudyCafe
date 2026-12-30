@@ -12,6 +12,11 @@ public partial class PromosPage : AppPage
     Promo? form;   // null = không mở form; Id = 0 = khuyến mãi mới
     string fName = "", fValue = "", fMin = "";
 
+    protected override void ResetState()
+    {
+        (form, vOpen, vShown) = (null, false, null);
+    }
+
     protected override async Task<IEnumerable<View>> BuildBodyAsync()
     {
         if (!AppState.InManager) return OwnerOnly();
@@ -147,11 +152,7 @@ public partial class PromosPage : AppPage
                 Value = (form!.Kind == "PhanTram" ? Rules.Whole(fValue) : Rules.Money(fValue)) ?? -1,
                 MinOrder = string.IsNullOrWhiteSpace(fMin) ? 0 : Rules.Money(fMin) ?? -1
             };
-            if (await TryAsync(() => Db.SavePromoAsync(promo)))
-            {
-                form = null;
-                await ReloadAsync();
-            }
+            await TryAsync(() => Db.SavePromoAsync(promo), onSaved: () => form = null);
         });
         var cancel = Theme.OutlineButton(L("Cancel", "Hủy"));
         cancel.Clicked += async (s, e) => { form = null; await ReloadAsync(); };

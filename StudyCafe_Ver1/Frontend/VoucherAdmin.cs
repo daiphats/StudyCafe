@@ -184,9 +184,8 @@ public partial class PromosPage
 
         List<string> codes = [];
         if (await TryAsync(async () => codes = await Db.CreateVoucherBatchAsync(vName.Trim(), vPercent ? "PhanTram" : "SoTien", value, (int)count, vFrom.Date, vTo.Date),
-                           L("Vouchers created", "Đã tạo voucher")))
+                           L("Vouchers created", "Đã tạo voucher"), () => vOpen = false))
         {
-            vOpen = false;
             var batches = await Db.VoucherBatchesAsync();
             if (batches.Count > 0 && codes.Count > 0) await ShowCodesAsync(batches[0].Id); // đợt mới nhất đứng đầu
             await ReloadAsync();

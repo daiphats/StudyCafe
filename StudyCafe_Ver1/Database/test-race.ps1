@@ -87,6 +87,29 @@ values (null, 'Quay', 70000, 70000, N'TienMat', '2026-01-06T09:00:00', 'DaTT', 2
     $ms = $watch.ElapsedMilliseconds
     $refused.WaitForExit()
     if ((Get-Content "$dir\refused.txt" -Raw) -notmatch '50037' -or $next.ExitCode -ne 0 -or $ms -ge 2000) { $failed += "D (lock left behind): next=$($next.ExitCode) ms=$ms" }
+
+    # E, F: a price change / voucher switch-off lands while a counter order is waiting for its pager number
+    $hold = "begin tran; exec sp_getapplock @Resource = 'StudyCafe_TheRung', @LockMode = 'Exclusive', @LockOwner = 'Transaction'; waitfor delay '00:00:04'; commit;"
+    function Invoke-OrderRace($order, $change) {
+        $holder = Start-Sql 'holder' $hold
+        Wait-Until "wait_type = 'WAITFOR'"
+        $o = Start-Sql 'order' $order
+        Wait-Until "blocking_session_id <> 0"
+        $c = Start-Sql 'change' $change
+        $c.WaitForExit(); $o.WaitForExit(); $holder.WaitForExit()
+    }
+    $price = [int](Get-Value "select DonGia from Mon where MaMon = 1")
+    Invoke-OrderRace "exec sp_taodonquay 2, N'[{`"m`":1,`"sl`":1}]', N'TienMat', $price;" "update Mon set DonGia = DonGia + 70000 where MaMon = 1;"
+    $bad = Get-Value "select count(*) from HoaDon h where h.LoaiHD = 'Quay' and exists (select 1 from ChiTietHoaDon c where c.MaHD = h.MaHD) and h.TienMon <> (select sum(SoLuong * DonGia) from ChiTietHoaDon c where c.MaHD = h.MaHD)"
+    if ($bad -ne '0') { $failed += "E (price change during order): $bad invoice(s) do not match their lines" }
+
+    $v = Start-Sql 'voucher' "declare @d date = sysdatetime(); exec sp_taophieu 1, N'Race', 'SoTien', 5000, @d, @d, N'[`"RACE1234`"]';"
+    $v.WaitForExit()
+    $price = [int](Get-Value "select DonGia from Mon where MaMon = 1")
+    Invoke-OrderRace "exec sp_taodonquay 2, N'[{`"m`":1,`"sl`":1}]', N'TienMat', $($price - 5000), 'RACE1234';" "declare @l int = (select MaLo from Phieu where Ma = 'RACE1234'); exec sp_batlophieu 1, @l, 0; select concat('used-before-off=', count(*)) from Phieu where Ma = 'RACE1234' and MaHD is not null;"
+    $seen = Get-Content "$dir\change.txt" -Raw
+    $used = Get-Value "select count(*) from Phieu where Ma = 'RACE1234' and MaHD is not null"
+    if ($seen -match 'used-before-off=0' -and $used -ne '0') { $failed += "F (voucher applied after it was switched off)" }
 }
 finally {
     sqlcmd -S $Server -E -C -b -Q $drop

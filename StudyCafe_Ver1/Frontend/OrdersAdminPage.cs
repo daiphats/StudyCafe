@@ -9,6 +9,7 @@ public class OrdersAdminPage : AppPage
     protected override string NavKey => "orders";
 
     DateTime day = DateTime.Today;
+    protected override void ResetState() => day = DateTime.Today;
     int? staffId;
     int? openId;
     List<BillLine> openLines = [];

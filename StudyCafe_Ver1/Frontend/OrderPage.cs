@@ -30,6 +30,12 @@ public class OrderPage : AppPage
     int searchVersion;
     string payMethod = "TienMat";
     VoucherState voucher = new();   // chỉ cho đơn quầy
+
+    protected override void ResetState()
+    {
+        cart.Clear();
+        voucher = new();
+    }
     List<VoucherBatch> batches = [];
 
     /// Ghi chú nhanh dạng chip (B2), bấm lần nữa để bỏ. Vẫn giữ ô ghi chú tự do.
