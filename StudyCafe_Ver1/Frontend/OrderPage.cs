@@ -323,14 +323,6 @@ public class OrderPage : AppPage
         cartBox.Content = CartContent();
     }
 
-    /// Bật / tắt một ghi chú nhanh trong ghi chú của dòng (các ghi chú cách nhau bằng dấu phẩy).
-    static void ToggleNote(CartLine line, string note)
-    {
-        var parts = line.Note.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-        if (!parts.Remove(note)) parts.Add(note);
-        line.Note = string.Join(", ", parts);
-    }
-
     View CartContent()
     {
         var session = sessions.FirstOrDefault(s => s.Id == sessionId);
@@ -357,7 +349,7 @@ public class OrderPage : AppPage
             foreach (var (en, vi) in QuickNotes)
             {
                 var chip = Theme.Chip(L(en, vi), parts.Contains(vi));
-                chip.Clicked += (s, e) => { ToggleNote(line, vi); cartBox.Content = CartContent(); };
+                chip.Clicked += (s, e) => { line.Note = Rules.ToggleNote(line.Note, vi); cartBox.Content = CartContent(); };
                 Theme.Place(chips, chip);
             }
 

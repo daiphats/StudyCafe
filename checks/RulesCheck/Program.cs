@@ -28,4 +28,10 @@ Check(gio.Count == 2 && gio.All(c => c.Dish.Price == 45000), "gia-moi");
 Check(gio[0].Quantity == 2 && gio[0].Note == "ít đá" && gio[1].Note == "", "giu-so-luong-ghi-chu");
 Check(daBo.SequenceEqual(["Bạc xỉu"]), "ten-mon-bi-bo");
 
+// ghi chú nhanh: ít / không của cùng một thứ thay nhau, ghi chú khác giữ nguyên
+Check(Rules.ToggleNote("", "Ít đá") == "Ít đá" && Rules.ToggleNote("Ít đá", "Ít đá") == "", "ghi-chu-bat-tat");
+Check(Rules.ToggleNote("Ít đá, Ít đường", "Không đá") == "Ít đường, Không đá", "ghi-chu-khong-thay-it");
+Check(Rules.ToggleNote("Không đường, mang về", "Ít đường") == "mang về, Ít đường", "ghi-chu-it-thay-khong");
+Check(Rules.ToggleNote("Ít đá", "Size L") == "Ít đá, Size L", "ghi-chu-khac");
+
 Console.WriteLine("RULES OK");

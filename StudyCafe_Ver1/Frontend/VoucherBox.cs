@@ -46,11 +46,14 @@ public static class VoucherBox
             var usable = batches.Where(b => b.On && b.From <= DateTime.Today && b.To >= DateTime.Today && b.Used < b.Total).ToList();
             if (usable.Count > 0)
             {
-                var chips = Theme.ChipRow(2);
+                var chips = Theme.ChipRow(1); // mỗi loại một dòng để tên dài không bị cắt
                 foreach (var b in usable)
                 {
                     var value = b.Kind == "PhanTram" ? $"{b.Value:0}%" : AppState.Money(b.Value);
-                    var chip = Theme.Chip($"{b.Name} · {value}", state.BatchId == b.Id);
+                    // số tiền đứng trước: tên quá dài thì chỉ cắt đuôi tên, rê chuột xem đủ
+                    var chip = Theme.Chip($"{value} · {b.Name}", state.BatchId == b.Id);
+                    chip.LineBreakMode = LineBreakMode.TailTruncation;
+                    ToolTipProperties.SetText(chip, $"{b.Name} · {value}");
                     chip.Clicked += (s, e) => { state.BatchId = state.BatchId == b.Id ? null : b.Id; state.Message = null; redraw(); };
                     Theme.Place(chips, chip);
                 }

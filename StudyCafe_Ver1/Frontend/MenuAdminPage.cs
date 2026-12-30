@@ -89,13 +89,12 @@ public class MenuAdminPage : AppPage
         var save = Theme.PrimaryButton(L("Save", "Lưu"));
         save.OnSave(async () =>
         {
-            var digits = new string(fPrice.Where(char.IsDigit).ToArray());
-            if (digits.Length == 0 || digits.Length > 9)
+            if (Rules.Money(fPrice) is not { } newPrice)
             {
-                await DisplayAlertAsync(L("Not saved", "Chưa lưu"), L("Enter a price in VND, digits only.", "Nhập giá bằng số (đồng)."), "OK");
+                await DisplayAlertAsync(L("Not saved", "Chưa lưu"), L("Enter the price in VND, e.g. 30000 or 30.000.", "Nhập giá bằng đồng, VD: 30000 hoặc 30.000."), "OK");
                 return;
             }
-            var item = form! with { Name = fName.Trim(), Price = decimal.Parse(digits), Image = fImage.Trim().Length == 0 ? null : fImage.Trim() };
+            var item = form! with { Name = fName.Trim(), Price = newPrice, Image = fImage.Trim().Length == 0 ? null : fImage.Trim() };
             if (await TryAsync(() => Db.SaveMenuItemAsync(item)))
             {
                 form = null;

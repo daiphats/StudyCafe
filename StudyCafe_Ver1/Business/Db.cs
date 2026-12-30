@@ -23,13 +23,13 @@ public static class Db
     static string? Text(SqlDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
 
     /// <summary>
-    /// Kiểm tra xem lỗi trả về có phải là mã 50006 (chỗ đang có người ngồi) hay không.
+    /// Khách đặt đến mà chỗ chưa vào được: 50006 (còn người ngồi) hoặc 50009 (đang giữ cho lịch khác) → app mời chuyển chỗ.
     /// Đặt hàm này ở Lớp 2 (Db.cs) để Lớp 3 (Frontend/AppHeader.cs) không phải using Microsoft.Data.SqlClient.
     /// </summary>
     public static bool IsSeatOccupiedError(Exception ex)
     {
         SqlException? sqlEx = ex as SqlException;
-        if (sqlEx != null && sqlEx.Number == 50006)
+        if (sqlEx != null && (sqlEx.Number == 50006 || sqlEx.Number == 50009))
         {
             return true;
         }
@@ -98,6 +98,8 @@ public static class Db
         50040 => AppState.L("Bookings must be within opening hours.", "Khung giờ đặt phải nằm trong giờ mở cửa."),
         50041 => AppState.L("Your account has been deactivated. The counter will now lock so another staff member can sign in.",
                             "Tài khoản của bạn đã ngừng hoạt động. Quầy sẽ khóa lại để nhân viên khác đăng nhập."),
+        50043 => AppState.L("Start and end times must be on a 30-minute mark.", "Giờ bắt đầu và kết thúc phải đúng mốc 30 phút."),
+        50044 => AppState.L("The café is closed now, so check-in is not available.", "Quán đang ngoài giờ mở cửa nên chưa check-in được."),
         // UPD1.2 D: lỗi không lường trước: nói phải làm gì, không hiện câu lỗi kỹ thuật (câu gốc ghi ra cửa sổ Output khi chạy Debug)
         -1 or 2 or 53 or 258 or 4060 or 18456 or 233 or 10054 or 10060 or 11001 => AppState.L(
             "Can't reach the database. Check that SQL Server is running (or run TaoDatabase.bat), then try again.",
@@ -274,9 +276,10 @@ public static class Db
     public static Task SaveBookingAsync(int? bookingId, int spotId, string phone, string name,
                                         DateTime start, DateTime end, int people) =>
         db.ExecuteProcAsync("sp_DatCho", ("@MaDat", bookingId), ("@MaCho", spotId), ("@SDT", phone), ("@HoTen", name),
-                            ("@GioBD", start), ("@GioKT", end), ("@SoNguoi", people));
+                            ("@GioBD", start), ("@GioKT", end), ("@SoNguoi", people), ("@MaNV", AppState.StaffId));
 
-    public static Task CancelBookingAsync(int bookingId) => db.ExecuteProcAsync("sp_HuyDat", ("@MaDat", bookingId));
+    public static Task CancelBookingAsync(int bookingId) => 
+        db.ExecuteProcAsync("sp_HuyDat", ("@MaDat", bookingId), ("@MaNV", AppState.StaffId));
 
     /// Check-in từ lịch đặt. newSpotId: chỗ thay thế khi chỗ đã đặt vẫn còn người ngồi (UPD1.1 P2).
     public static Task CheckInBookingAsync(int bookingId, int? newSpotId = null) =>
@@ -299,7 +302,7 @@ public static class Db
 
     /// UPD1.2 B4: gia hạn phiên đang ngồi thêm minutes phút. sp_giahan chặn quá giờ đóng cửa (50020) và đè lịch kế tiếp (50021).
     public static Task ExtendAsync(int sessionId, int minutes) =>
-        db.ExecuteProcAsync("sp_giahan", ("@MaPhien", sessionId), ("@phut", minutes));
+        db.ExecuteProcAsync("sp_giahan", ("@MaPhien", sessionId), ("@phut", minutes), ("@MaNV", AppState.StaffId));
 
     // =====================================================================
     // 5. PHIÊN ĐANG MỞ, THỰC ĐƠN & GỌI MÓN (TRANSACTION)
@@ -376,7 +379,7 @@ public static class Db
 
     /// Chuyển đơn quầy sang bước kế tiếp: DangLam / Xong / DaGiao (thu hồi thẻ rung).
     public static Task SetBrewStateAsync(int billId, string state) =>
-        db.ExecuteProcAsync("sp_doitrangthaipha", ("@MaHD", billId), ("@trangthai", state));
+        db.ExecuteProcAsync("sp_doitrangthaipha", ("@MaHD", billId), ("@trangthai", state), ("@MaNV", AppState.StaffId));
 
     public static Task<List<BillLine>> BillAsync(int sessionId) => db.QueryAsync("""
         SELECT m.TenMon, ct.SoLuong, ct.DonGia, ct.GhiChu
@@ -636,6 +639,11 @@ public static class Db
             FROM DangKyGoi dk JOIN KhachHang k ON k.MaKH = dk.MaKH JOIN GoiThanhVien g ON g.MaGoi = dk.MaGoi
             WHERE dk.NgayHetHan >= CAST(SYSDATETIME() AS date)
               AND (dk.GioConLai <= 2 OR dk.NgayHetHan <= DATEADD(DAY, 1, CAST(SYSDATETIME() AS date)))
+              -- khách đã mua gói khác còn dùng lâu thì thôi nhắc, trừ gói sắp hết hạn mà còn nhiều giờ chưa dùng
+              AND (dk.GioConLai > 2 OR NOT EXISTS (
+                    SELECT 1 FROM DangKyGoi moi
+                    WHERE moi.MaKH = dk.MaKH AND moi.MaDK <> dk.MaDK AND (moi.GioConLai IS NULL OR moi.GioConLai > 2)
+                      AND moi.NgayHetHan > DATEADD(DAY, 1, CAST(SYSDATETIME() AS date))))
             """, r =>
         {
             string name = r.GetString(0), plan = r.GetString(1), end = r.GetDateTime(3).ToString("dd/MM");
@@ -719,7 +727,9 @@ public static class Db
                 WHERE dk.MaKH = k.MaKH AND dk.NgayHetHan >= CAST(SYSDATETIME() AS date) AND (dk.GioConLai IS NULL OR dk.GioConLai > 0)
                 ORDER BY dk.NgayHetHan)
         FROM KhachHang k
-        WHERE @q = N'' OR CHARINDEX(@q, k.HoTen COLLATE Vietnamese_CI_AI) > 0 OR CHARINDEX(@q, k.SDT) > 0
+        WHERE @q = N'' OR CHARINDEX(@q, k.SDT) > 0
+           -- CI_AI bỏ dấu nhưng vẫn coi đ khác d, nên đổi đ thành d ở cả hai vế
+           OR CHARINDEX(REPLACE(@q COLLATE Vietnamese_CI_AI, N'đ', N'd'), REPLACE(k.HoTen COLLATE Vietnamese_CI_AI, N'đ', N'd')) > 0
         ORDER BY k.HoTen
         """, r => new CustomerRow(r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetInt32(3), r.GetDecimal(4), Text(r, 5)),
         ("@q", search.Trim()));
@@ -751,10 +761,10 @@ public static class Db
 
     /// Thêm khách mới (trùng SĐT: 50030). Trả về mã khách.
     public static async Task<int> AddCustomerAsync(string phone, string name) =>
-        (await db.QueryAsync("EXEC sp_themkhach @s, @n", r => r.GetInt32(0), ("@s", phone), ("@n", name))).First();
+        (await db.QueryAsync("EXEC sp_themkhach @s, @n, @nv", r => r.GetInt32(0), ("@s", phone), ("@n", name), ("@nv", AppState.StaffId))).First();
 
     public static Task RenameCustomerAsync(int customerId, string name) =>
-        db.ExecuteProcAsync("sp_suakhach", ("@MaKH", customerId), ("@HoTen", name));
+        db.ExecuteProcAsync("sp_suakhach", ("@MaKH", customerId), ("@HoTen", name), ("@MaNV", AppState.StaffId));
 
     public static Task<List<Plan>> PlansAsync() => db.QueryAsync(
         "SELECT MaGoi, TenGoi, SoGio, SoNgayHL, Gia FROM GoiThanhVien ORDER BY Gia",
@@ -786,11 +796,12 @@ public static class Db
     public static Task<List<StaffRow>> StaffAsync() => db.QueryAsync("""
         SELECT nv.MaNV, nv.HoTen, nv.SDT, nv.TenDangNhap, nv.MaVaiTro, nv.TrangThai, CASE WHEN nv.PinHash IS NULL THEN 0 ELSE 1 END,
                CAST(ISNULL((SELECT SUM(DATEDIFF(SECOND, cc.GioVao, ISNULL(cc.GioRa, SYSDATETIME()))) FROM ChamCong cc
-                            WHERE cc.MaNV = nv.MaNV AND cc.GioVao >= @mon AND cc.GioVao < DATEADD(DAY, 7, @mon)), 0) / 3600.0 AS float)
+                            WHERE cc.MaNV = nv.MaNV AND cc.GioVao >= @mon AND cc.GioVao < DATEADD(DAY, 7, @mon)), 0) / 3600.0 AS float),
+               (SELECT cc.GioVao FROM ChamCong cc WHERE cc.MaNV = nv.MaNV AND cc.GioRa IS NULL)
         FROM NhanVien nv
         ORDER BY nv.TrangThai DESC, nv.MaVaiTro, nv.HoTen
         """, r => new StaffRow(r.GetInt32(0), r.GetString(1), Text(r, 2), r.GetString(3), r.GetInt32(4) == 1, r.GetBoolean(5),
-                               r.GetInt32(6) == 1, r.GetDouble(7)),
+                               r.GetInt32(6) == 1, r.GetDouble(7), r.IsDBNull(8) ? null : r.GetDateTime(8)),
         ("@mon", Monday(DateTime.Today)));
 
     /// Thêm (id null, bắt buộc có mật khẩu) hoặc sửa nhân viên. password trống khi sửa = giữ mật khẩu cũ.
@@ -798,6 +809,10 @@ public static class Db
         db.ExecuteProcAsync("sp_luunhanvien", ("@MaNVChu", AppState.Manager?.Id), ("@MaNV", id), ("@HoTen", name), ("@SDT", phone),
                             ("@TenDangNhap", username), ("@MatKhauHash", password.Length == 0 ? null : Password.Hash(password)),
                             ("@MaVaiTro", isOwner ? 1 : 2), ("@TrangThai", active));
+
+    /// Quản lý chốt giờ ra cho người quên tan ca (giờ ra phải sau giờ vào và chưa tới tương lai, sai thì 50033).
+    public static Task CloseAttendanceAsync(int staffId, DateTime outAt) =>
+        db.ExecuteProcAsync("sp_chottanca", ("@MaNVChu", AppState.Manager?.Id), ("@MaNV", staffId), ("@GioRa", outAt));
 
     /// Đặt lại PIN (4–6 chữ số, app kiểm tra), mở khóa luôn nếu đang bị khóa.
     public static Task SetPinAsync(int staffId, string pin) =>

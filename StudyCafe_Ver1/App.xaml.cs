@@ -121,16 +121,34 @@ public partial class App : Application
         },
         onPassword: () => shell.Navigation.PopModalAsync(false)), false);
 
-    /// Mỗi 10 giây xem đã quá 5 phút chưa ai chạm chuột / bàn phím chưa. Đang mở hộp thoại thì chờ.
+    /// Mỗi 10 giây xem đã quá 5 phút chưa ai chạm chuột / bàn phím chưa.
+    /// Đang mở hộp thoại thì đóng nó trước (như bấm "Hủy"), lần kiểm tra sau mới khóa: hộp thoại luôn nằm trên màn hình khóa.
     void StartIdleTimer()
     {
         Dispatcher.StartTimer(TimeSpan.FromSeconds(10), () =>
         {
             HookIdle();
-            if (AppState.StaffId != 0 && !locked && !Dialogs.IsOpen && DateTime.Now - lastInput > IdleLock)
+            if (AppState.StaffId != 0 && !locked && DateTime.Now - lastInput > IdleLock && !CloseDialogs())
                 _ = LockAsync();
             return true;
         });
+    }
+
+    /// Đóng hộp thoại và bảng chọn đang mở. Trả về true nếu có cái để đóng.
+    bool CloseDialogs()
+    {
+        bool any = false;
+#if WINDOWS
+        if (window?.Handler?.PlatformView is Microsoft.UI.Xaml.Window { Content.XamlRoot: { } root })
+            foreach (var popup in Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(root))
+            {
+                if (popup.Child is Microsoft.UI.Xaml.Controls.ContentDialog dialog) dialog.Hide();
+                else if (popup.Child is Microsoft.UI.Xaml.Controls.FlyoutPresenter) popup.IsOpen = false;
+                else continue;
+                any = true;
+            }
+#endif
+        return any;
     }
 
     /// Ghi lại lần chạm / gõ phím gần nhất ở cấp cửa sổ (handledEventsToo = true: cả khi nút đã xử lý sự kiện).

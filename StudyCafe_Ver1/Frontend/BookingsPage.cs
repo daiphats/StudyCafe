@@ -389,6 +389,7 @@ public class BookingsPage : AppPage
         {
             save.IsEnabled = true; // giữ nguyên form để sửa
             await Dialogs.AlertAsync(this, L("Not done", "Chưa thực hiện được"), Db.Describe(ex));
+            await HandleStaffDisabledAsync(ex);
             return;
         }
         var done = summary.Text;
@@ -498,11 +499,9 @@ public class BookingsPage : AppPage
             var edit = Theme.SmallButton(L("Reschedule", "Đổi lịch"), primary: false);
             edit.Clicked += async (s, e) => await EditAsync(booking);
             var cancel = Theme.SmallButton(L("Cancel", "Hủy"), primary: false);
-            cancel.OnSave(async () =>
-            {
-                if (editingId == booking.Id) ResetForm();
-                await ConfirmCancelAsync(booking.Id, $"{what} · {booking.Customer}");
-            }, L("Cancelling…", "Đang hủy…"));
+            // chỉ bỏ form đang sửa khi lịch đã hủy thật, bấm "Quay lại" thì giữ nguyên
+            cancel.OnSave(async () => await ConfirmCancelAsync(booking.Id, $"{what} · {booking.Customer}",
+                () => { if (editingId == booking.Id) ResetForm(); }), L("Cancelling…", "Đang hủy…"));
             actions.Children.Add(checkIn);
             actions.Children.Add(edit);
             actions.Children.Add(cancel);

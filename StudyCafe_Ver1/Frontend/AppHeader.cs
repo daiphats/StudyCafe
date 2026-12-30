@@ -131,7 +131,7 @@ public abstract class AppPage : ContentPage
             // Kiểm tra qua Lớp 2 (Db.cs) để Lớp Giao diện không phụ thuộc trực tiếp vào SqlException
             if (Db.IsSeatOccupiedError(ex))
             {
-                // UPD1.1 P2: chỗ đã đặt vẫn còn người ngồi → cho chuyển khách đặt sang chỗ trống khác cùng loại
+                // UPD1.1 P2: chỗ đã đặt vẫn còn người ngồi, hoặc còn đang giữ cho lịch trước → cho chuyển khách đặt sang chỗ trống khác cùng loại
                 await CheckInElsewhereAsync(bookingId);
             }
             else
@@ -153,14 +153,15 @@ public abstract class AppPage : ContentPage
             if (free.Count == 0)
             {
                 await DisplayAlertAsync("Check-in",
-                    L($"{booking.SpotName} is still occupied and no other {(booking.IsRoom ? "room" : "seat")} is free until {booking.End:HH:mm}.",
-                      $"{booking.SpotName} vẫn còn người ngồi và không còn {(booking.IsRoom ? "phòng" : "chỗ")} trống nào tới {booking.End:HH:mm}."),
+                    L($"{booking.SpotName} is still occupied or held for another booking, and no other {(booking.IsRoom ? "room" : "seat")} is free until {booking.End:HH:mm}.",
+                      $"{booking.SpotName} vẫn còn người ngồi hoặc đang giữ cho lịch khác, và không còn {(booking.IsRoom ? "phòng" : "chỗ")} trống nào tới {booking.End:HH:mm}."),
                     "OK");
                 return;
             }
             var names = free.Select(f => booking.IsRoom ? $"{f.Name} · {f.Capacity} {L("people", "người")}" : f.Name).ToArray();
             var choice = await DisplayActionSheetAsync(
-                L($"{booking.SpotName} is still occupied. Move {booking.Customer} to:", $"{booking.SpotName} vẫn còn người ngồi. Chuyển {booking.Customer} sang:"),
+                L($"{booking.SpotName} is still occupied or held for another booking. Move {booking.Customer} to:",
+                  $"{booking.SpotName} vẫn còn người ngồi hoặc đang giữ cho lịch khác. Chuyển {booking.Customer} sang:"),
                 L("Back", "Quay lại"), null, names);
             int index = Array.IndexOf(names, choice);
             if (index < 0) return;
@@ -173,10 +174,11 @@ public abstract class AppPage : ContentPage
         }
     }
 
-    protected async Task ConfirmCancelAsync(int bookingId, string what)
+    /// onCancelled: chạy khi lịch đã hủy xong, trước lúc trang tải lại.
+    protected async Task ConfirmCancelAsync(int bookingId, string what, Action? onCancelled = null)
     {
         if (await Dialogs.ConfirmAsync(this, L("Cancel booking?", "Hủy lịch này?"), what, L("Cancel booking", "Hủy lịch"), L("Back", "Quay lại")))
-            await TryAsync(() => Db.CancelBookingAsync(bookingId), L("Booking cancelled", "Đã hủy lịch"));
+            await TryAsync(async () => { await Db.CancelBookingAsync(bookingId); onCancelled?.Invoke(); }, L("Booking cancelled", "Đã hủy lịch"));
     }
 
     protected Task NotReady(string title) =>

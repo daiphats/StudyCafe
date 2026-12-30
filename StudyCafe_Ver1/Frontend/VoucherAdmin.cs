@@ -54,6 +54,7 @@ public partial class PromosPage
             };
             var badge = !b.On ? Theme.Badge(L("Off", "Đang tắt"), Theme.Bg, Theme.MutedColor)
                       : b.To < DateTime.Today ? Theme.Badge(L("Expired", "Hết hạn"), Theme.Warn, Theme.OwnerText)
+                      : b.From > DateTime.Today ? Theme.Badge(L("Upcoming", "Chưa tới ngày"), Theme.Reserved, Theme.Text)
                       : Theme.Badge(L("On", "Đang bật"), Theme.Soft, Theme.Text);
             badge.VerticalOptions = LayoutOptions.Center;
             var info = new VerticalStackLayout { Spacing = 2, Children = { Cell(b.Name, true), Theme.MutedLabel(L($"−{VoucherValue(b)} per voucher", $"mỗi phiếu giảm {VoucherValue(b)}"), 12.5) } };

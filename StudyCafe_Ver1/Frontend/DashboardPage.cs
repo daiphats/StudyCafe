@@ -550,9 +550,16 @@ public class DashboardPage : AppPage
                 StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(3) },
                 VerticalOptions = LayoutOptions.Center
             },
-            Theme.MutedLabel(text, 12)
+            LegendText(text)
         }
     };
+
+    static Label LegendText(string text)
+    {
+        var label = Theme.MutedLabel(text, 12);
+        label.VerticalOptions = LayoutOptions.Center; // thẳng hàng với ô màu
+        return label;
+    }
 
     static string StatusText(SeatStatus status) => status switch
     {

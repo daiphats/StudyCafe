@@ -102,8 +102,9 @@ public record TopItem(string Name, int Count, string? Image = null);
 /// Thẻ nhân viên trên màn hình khóa (chỉ người đang hoạt động và đã có PIN).
 public record StaffCard(int Id, string Name, bool IsOwner);
 
-/// Một nhân viên trong trang Nhân viên & ca. WeekHours: giờ chấm công tuần này.
-public record StaffRow(int Id, string Name, string? Phone, string Username, bool IsOwner, bool Active, bool HasPin, double WeekHours);
+/// Một nhân viên trong trang Nhân viên & ca. WeekHours: giờ chấm công tuần này. OpenSince: giờ vào của lượt chưa tan ca.
+public record StaffRow(int Id, string Name, string? Phone, string Username, bool IsOwner, bool Active, bool HasPin, double WeekHours,
+                       DateTime? OpenSince);
 
 /// Một ca làm (bảng CaLam) và một ca đã phân cho nhân viên (PhanCa).
 public record ShiftType(int Id, string Name, TimeSpan Start, TimeSpan End);

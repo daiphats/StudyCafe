@@ -3,6 +3,8 @@ USE StudyCafe;
 GO
 SET NOCOUNT ON;
 IF DB_NAME() NOT LIKE '%[_]Test' THROW 51000, 'Chi chay tren database _Test', 1;
+-- quán mở cả ngày để check-in trong test không phụ thuộc giờ chạy (sp_CheckIn từ chối ngoài giờ mở cửa)
+update CaLam set GioBD = case MaCa when 1 then '00:00' else GioBD end, GioKT = case MaCa when 1 then '12:00' when 2 then '18:00' else '23:59:59' end;
 
 DECLARE @d datetime2(0) = DATEADD(DAY, 1, CAST(CAST(SYSDATETIME() AS date) AS datetime2(0)));
 DECLARE @t9 datetime2(0) = DATEADD(HOUR, 9, @d), @t10 datetime2(0) = DATEADD(HOUR, 10, @d),
@@ -250,8 +252,8 @@ set @err = 0;
 begin try exec sp_giahan @p12, 60; end try
 begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
 if @err <> 50020 and cast(dateadd(minute, 60, @n4) as date) = cast(@n4 as date) throw 51041, 'FAIL: gia han qua gio dong cua', 1;
--- trả lại giờ ca như seed.sql, để các test sau không phụ thuộc giờ chạy
-update CaLam set GioKT = case MaCa when 1 then '12:00' when 2 then '18:00' else '23:00' end;
+-- mở lại cả ngày cho các test sau
+update CaLam set GioBD = case MaCa when 1 then '00:00' else GioBD end, GioKT = case MaCa when 1 then '12:00' when 2 then '18:00' else '23:59:59' end;
 
 -- ===== upd1.2 – giai đoạn c =====
 -- c1: PIN dùng thử đã có; sai 5 lần liên tiếp thì khóa, lúc khóa PIN đúng cũng bị từ chối
@@ -511,6 +513,7 @@ begin
 end
 
 -- ===== khu quản lý, Task 8: đối chiếu ca (ca 1 07–12, ca 2 12–18, ca 3 18–23) =====
+update CaLam set GioBD = case MaCa when 1 then '07:00' else GioBD end, GioKT = case MaCa when 1 then '12:00' when 2 then '18:00' else '23:00' end;
 declare @ngaycu datetime2(0) = cast(dateadd(day, -30, @hom) as datetime2(0));
 declare @ngay1 date = cast(@ngaycu as date);
 exec sp_phanca 1, 2, 1, @ngay1, 1;
@@ -555,6 +558,7 @@ begin try exec sp_doichieuca 1, 2, @ngay2, 3, 0, 0; end try
 begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
 if @err <> 50033 throw 51069, 'FAIL: chot ca khong duoc phan', 1;
 
+update CaLam set GioBD = case MaCa when 1 then '00:00' else GioBD end, GioKT = case MaCa when 1 then '12:00' when 2 then '18:00' else '23:59:59' end;
 -- ===== sửa sau đợt test 22/12 =====
 -- 51078: đơn quầy 0đ kèm mã → mã không bị gạch
 insert @lo exec sp_taophieu 1, N'T giữ mã', 'SoTien', 20000, @hom, @hom, N'["GIUMA001","GIUMA002"]';
@@ -651,6 +655,7 @@ declare @eSau datetime2(0) = dateadd(hour, 11, cast(@ngayMai as datetime2(0)));
 exec sp_DatCho @MaCho = 24, @SDT = '0900000091', @HoTen = N'Test Loi 2', @GioBD = @raMai, @GioKT = @eSau, @SoNguoi = 1;
 
 -- 51084 (Lỗi 9): sp_DatCho từ chối lịch ngoài giờ mở cửa CaLam (50040)
+update CaLam set GioBD = case MaCa when 1 then '07:00' else GioBD end, GioKT = case MaCa when 1 then '12:00' when 2 then '18:00' else '23:00' end;
 declare @somBD datetime2(0) = dateadd(hour, 5, cast(@ngayMai as datetime2(0)));
 declare @somKT datetime2(0) = dateadd(hour, 6, cast(@ngayMai as datetime2(0)));
 set @err = 0;
@@ -683,5 +688,77 @@ set @err = 0;
 begin try exec sp_bangoi 2, '0900000093', N'Test Loi 5', 1, N'TienMat', 350000; end try
 begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
 if @err <> 50041 throw 51085, 'FAIL: nv ngung lam van ban goi duoc', 1;
+
+-- ===== sửa sau đợt test 30/12 =====
+-- 51087: nhân viên đã ngừng cũng không đặt / hủy lịch, gia hạn, pha chế, thêm / sửa khách được
+declare @cam table (stt int identity, lenh nvarchar(400));
+insert @cam (lenh) values
+ (N'exec sp_DatCho @MaCho = 23, @SDT = ''0900000094'', @HoTen = N''T'', @GioBD = ''2030-01-01T09:00:00'', @GioKT = ''2030-01-01T10:00:00'', @SoNguoi = 1, @MaNV = 2'),
+ (N'exec sp_HuyDat 1, 2'), (N'exec sp_giahan 1, 30, 2'), (N'exec sp_doitrangthaipha 1, ''DangLam'', 2'),
+ (N'exec sp_themkhach ''0900000094'', N''T'', 2'), (N'exec sp_suakhach 1, N''T'', 2');
+declare @ci int = 1, @lenh nvarchar(400);
+while @ci <= 6
+begin
+    select @lenh = lenh from @cam where stt = @ci;
+    set @err = 0;
+    begin try exec sp_executesql @lenh; end try
+    begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+    if @err <> 50041 throw 51087, 'FAIL: nv ngung lam van thao tac duoc', 1;
+    set @ci += 1;
+end
 update NhanVien set TrangThai = 1 where MaNV = 2;
+
+-- 51088: giờ đặt phải đúng mốc 30 phút
+declare @le datetime2(0) = dateadd(minute, 9 * 60 + 7, cast(@ngayMai as datetime2(0)));
+declare @leKT datetime2(0) = dateadd(minute, 10 * 60, cast(@ngayMai as datetime2(0)));
+set @err = 0;
+begin try exec sp_DatCho @MaCho = 23, @SDT = '0900000095', @HoTen = N'T', @GioBD = @le, @GioKT = @leKT, @SoNguoi = 1; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50043 throw 51088, 'FAIL: dat gio le', 1;
+
+-- 51089: check-in ngoài giờ mở cửa bị từ chối
+update CaLam set GioBD = @ngoaigio, GioKT = dateadd(hour, 1, @ngoaigio);
+set @err = 0;
+begin try exec sp_CheckIn @MaNV = 1, @MaCho = 23; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50044 throw 51089, 'FAIL: check-in ngoai gio', 1;
+update CaLam set GioBD = '00:00', GioKT = '23:59:59';
+
+-- 51090: khách đặt sau đến sớm, chỗ còn đang giữ cho lịch trước: không vào được chỗ đó, chuyển chỗ khác thì được
+declare @n9 datetime2(0) = sysdatetime();
+insert DatCho (MaCho, MaKH, GioBD, GioKT, SoNguoi) values (15, 1, dateadd(minute, -5, @n9), dateadd(minute, 20, @n9), 1);
+insert DatCho (MaCho, MaKH, GioBD, GioKT, SoNguoi) values (15, 2, dateadd(minute, 20, @n9), dateadd(minute, 80, @n9), 1);
+declare @b9 int = scope_identity();
+set @err = 0;
+begin try exec sp_CheckIn @MaNV = 1, @MaDat = @b9; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50009 or (select TrangThai from DatCho where MaDat = @b9) <> 'DaDat' throw 51090, 'FAIL: chiem cho dang giu', 1;
+exec sp_CheckIn @MaNV = 1, @MaDat = @b9, @MaChoMoi = 16;
+if not exists (select 1 from PhienSuDung where MaCho = 16 and MaDat = @b9 and TrangThai = 'DangDung') throw 51090, 'FAIL: chuyen cho khac', 1;
+
+-- 51091: phút ngồi tính theo thời gian thật, không theo số lần đổi phút
+declare @p16 int = (select MaPhien from PhienSuDung where MaDat = @b9);
+update PhienSuDung set GioVao = '2026-01-05T10:00:59' where MaPhien = @p16;
+if (select phutngoi from dbo.fn_tinhtien(@p16, '2026-01-05T10:36:00')) <> 35
+   or (select phutngoi from dbo.fn_tinhtien(@p16, '2026-01-05T10:36:59')) <> 36
+   or (select phutngoi from dbo.fn_tinhtien(@p16, '2026-01-05T09:00:00')) <> 0 throw 51091, 'FAIL: du 1 phut', 1;
+
+-- 51092: quên tan ca: quản lý chốt giờ ra (nhân viên không được, giờ sai bị từ chối); cho nghỉ thì tự chốt
+exec sp_vaoca 2;
+update ChamCong set GioVao = dateadd(hour, -3, GioVao) where MaNV = 2 and GioRa is null;
+declare @raDung datetime2(0) = dateadd(hour, -1, sysdatetime()), @raSai datetime2(0) = dateadd(hour, 1, sysdatetime());
+set @err = 0;
+begin try exec sp_chottanca 2, 2, @raDung; end try
+begin catch set @err = error_number(); end catch
+if @err <> 50026 throw 51092, 'FAIL: nhan vien tu chot gio ra', 1;
+set @err = 0;
+begin try exec sp_chottanca 1, 2, @raSai; end try
+begin catch set @err = error_number(); end catch
+if @err <> 50033 throw 51092, 'FAIL: gio ra trong tuong lai', 1;
+exec sp_chottanca 1, 2, @raDung;
+if not exists (select 1 from ChamCong where MaNV = 2 and GioRa = @raDung) throw 51092, 'FAIL: chot gio ra', 1;
+exec sp_vaoca 2;
+exec sp_luunhanvien 1, 2, @tennv, null, @tk, null, 2, 0;
+if exists (select 1 from ChamCong where MaNV = 2 and GioRa is null) throw 51092, 'FAIL: cho nghi ma ca van mo', 1;
+exec sp_luunhanvien 1, 2, @tennv, null, @tk, null, 2, 1;
 PRINT 'ALL TESTS PASSED';

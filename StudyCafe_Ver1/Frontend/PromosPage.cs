@@ -75,6 +75,7 @@ public partial class PromosPage : AppPage
             bool expired = p.EndDate < DateTime.Today;
             var badge = !p.Enabled ? Theme.Badge(L("Off", "Đang tắt"), Theme.Bg, Theme.MutedColor)
                       : expired ? Theme.Badge(L("Expired", "Hết hạn"), Theme.Warn, Theme.OwnerText)
+                      : p.StartDate > DateTime.Today ? Theme.Badge(L("Upcoming", "Chưa tới ngày"), Theme.Reserved, Theme.Text)
                       : Theme.Badge(L("On", "Đang bật"), Theme.Soft, Theme.Text);
             badge.VerticalOptions = LayoutOptions.Center;
             var info = new VerticalStackLayout { Spacing = 2, Children = { Cell(p.Name, true), Theme.MutedLabel(Describe(p), 12.5) } };

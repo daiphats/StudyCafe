@@ -110,9 +110,16 @@ public static class SpotPicker
                 StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(3) },
                 VerticalOptions = LayoutOptions.Center
             },
-            Theme.MutedLabel(text, 12)
+            LegendText(text)
         }
     };
+
+    static Label LegendText(string text)
+    {
+        var label = Theme.MutedLabel(text, 12);
+        label.VerticalOptions = LayoutOptions.Center; // thẳng hàng với ô màu
+        return label;
+    }
 }
 
 /// <summary>

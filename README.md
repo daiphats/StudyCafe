@@ -23,7 +23,7 @@
 **Đã có**
 
 - Đăng nhập cho nhân viên và quản lý chung một form, vào ca thấy màn hình quầy giống nhau. Mật khẩu lưu dạng băm PBKDF2, không lưu mật khẩu gốc. Phần quản lý (kể cả doanh thu) nằm sau tab **Quản lý**, phải đăng nhập tài khoản quản lý.
-- Trang Tổng quan: sơ đồ 30 chỗ ngồi chung và 3 phòng nhóm (tự tải lại mỗi 30 giây, giữ nguyên vị trí cuộn; tạm dừng khi đang mở hộp check-in / thanh toán / hộp thoại), phiên đang mở, nhắc nhở, món bán chạy trong ngày.
+- Trang Tổng quan: sơ đồ 30 chỗ ngồi chung và 5 phòng nhóm (tự tải lại mỗi 30 giây, giữ nguyên vị trí cuộn; tạm dừng khi đang mở hộp check-in / thanh toán / hộp thoại), phiên đang mở, nhắc nhở, món bán chạy trong ngày.
 - Đặt chỗ trước cho chỗ ngồi hoặc phòng nhóm: chọn ngày, giờ bắt đầu, giờ kết thúc, bấm chọn chỗ trên sơ đồ; đổi lịch, hủy lịch, check-in từ lịch đặt. Hệ thống chặn trùng giờ và quá sức chứa.
 - Check-in khách đến thẳng (khách thành viên hoặc khách vãng lai).
 - Gọi món cho chỗ đang có khách: chọn món theo loại, số lượng, ghi chú; món được cộng vào hóa đơn đang mở của phiên.
@@ -107,8 +107,8 @@
 
 ![Trang tổng quan](image_demo/tongquan.png)
 
-- Thanh trên cùng: menu các trang, đổi ngôn ngữ, thông báo, tên và ca của người đang đăng nhập, nút đăng xuất. Tab Quản lý mở form đăng nhập riêng; ai cũng thấy tab này nhưng chỉ tài khoản quản lý vào được.
-- Thao tác nhanh: Check-in, Order, Đặt chỗ trước, Đặt phòng nhóm, Hủy / đổi lịch. Các nút còn lại đang phát triển.
+- Thanh trên cùng: menu các trang, đổi ngôn ngữ, tên và ca của người đang đăng nhập, nút đăng xuất. Tab Quản lý mở form đăng nhập riêng; ai cũng thấy tab này nhưng chỉ tài khoản quản lý vào được.
+- Thao tác nhanh: Check-in, Order, Đặt chỗ trước, Đặt phòng nhóm, Hủy / đổi lịch. Các nút đều dùng được.
 - Thẻ chào: số chỗ Đang dùng, Trống, Đã đặt; doanh thu chỉ xem trong khu quản lý.
 - Sơ đồ chỗ và phòng: xanh là đang dùng, trắng là trống, vàng là đã đặt (lịch bắt đầu trong 30 phút tới hoặc đang trong thời gian giữ chỗ). Bấm vào một chỗ để check-in, đặt trước, gọi món hoặc hủy lịch tùy trạng thái.
 - Phiên đang mở: chỗ, khách, giờ vào, thời gian đã ngồi, tạm tính (tiền chỗ theo phút cộng tiền món). Nút "Order thêm" mở trang gọi món với chỗ đó chọn sẵn.
@@ -194,7 +194,7 @@ sqlcmd -S .\SQLEXPRESS -E -C -f 65001 -i StudyCafe_Ver1\Database\upd1_2.sql
 - `schema.sql` tạo database `StudyCafe`, các bảng và thủ tục bản đầu. Nếu database đã tồn tại, script dừng lại và không thay đổi gì.
 - `seed.sql` thêm dữ liệu mẫu: 30 chỗ ngồi, 3 phòng, 8 món, 4 khách, 2 gói thành viên và 2 tài khoản. Script chỉ chạy khi database còn trống.
 - `lenhcosodulieu.sql` (UPD1.1) thêm phần tính tiền, check-out, trạng thái "Không đến" và thay `sp_DatCho`, `sp_CheckIn` bằng bản mới. Chạy lại bao nhiêu lần cũng được, không mất dữ liệu.
-- `upd1_2.sql` (UPD1.2) thêm Phòng 4 (2 người, 50.000đ/giờ) và Phòng 5 (8 người, 140.000đ/giờ), loại món và món mới, cột ảnh món, đơn quầy với thẻ rung, giờ dự kiến về và gia hạn. Chạy lại được, không mất dữ liệu.
+- `upd1_2.sql` (UPD1.2) thêm Phòng 4 (2 người, 50.000đ/giờ) và Phòng 5 (8 người, 140.000đ/giờ), loại món và món mới, cột ảnh món, đơn quầy với thẻ rung, giờ dự kiến về và gia hạn. Chạy lại được, không mất dữ liệu; phòng và món mẫu chỉ thêm ở lần đầu, nên món hay phòng quản lý đã đổi tên không bị thêm lại.
 
 **Bước 3. Tên SQL Server (thường không cần làm gì)**
 
@@ -211,8 +211,8 @@ Nếu lúc cài bạn đặt tên instance khác (ví dụ `.\ABC`), thêm tên 
 Hoặc chạy bằng dòng lệnh:
 
 ```powershell
-dotnet build StudyCafe_Ver1\StudyCafe_Ver1.csproj -f net11.0-windows10.0.19041.0
-dotnet run --project StudyCafe_Ver1\StudyCafe_Ver1.csproj -f net11.0-windows10.0.19041.0
+dotnet build StudyCafe_Ver1\StudyCafe_Ver1.csproj -p:TargetFrameworks=net11.0-windows10.0.19041.0
+dotnet run --project StudyCafe_Ver1\StudyCafe_Ver1.csproj -p:TargetFrameworks=net11.0-windows10.0.19041.0
 ```
 
 ## Tài khoản dùng thử
@@ -320,7 +320,7 @@ Bản UPD1.2 thêm bảng `ChamCong` (chấm công) và `KhuyenMai`, cột `Nhan
 
 Đã có database từ trước thì chạy lại `TaoDatabase.bat` (hoặc `upd1_2.sql`) trước khi mở bản app mới, nếu không trang Order, Check-out và Gói & KM sẽ báo lỗi.
 
-Các thủ tục báo lỗi bằng mã 50001 đến 50039 và 50042 (50034 mã voucher không tồn tại, 50035 đã dùng, 50036 hết hạn / chưa tới ngày / đã tắt, 50037 ngày đã chốt tiền nên không đổi phân ca, 50038 số phải thu đã đổi từ lúc mở trang). Ứng dụng dịch các mã này sang câu thông báo tiếng Anh hoặc tiếng Việt trong hàm `Db.Describe` (`Business/Db.cs`). Danh sách mã lỗi có ở đầu phần thủ tục trong `schema.sql` (50001–50011) và trong phần chú thích của `lenhcosodulieu.sql` (50012–50016 ở đầu file, 50017–50019 ở phần đặt chỗ đợt 1) và trong `upd1_2.sql` (50020 gia hạn quá giờ đóng cửa, 50021 gia hạn đè lịch đặt kế tiếp, 50042 khách vãng lai hẹn về muộn hơn lịch kế tiếp, 50022 hết thẻ rung, 50023 đơn rỗng, 50024 món ngừng bán, 50025 sai bước pha chế, 50026 chỉ chủ quán, 50027 PIN đang bị khóa, 50028 đã vào ca, 50029 chưa vào ca, 50030 trùng SĐT khách, 50031 trùng tên đăng nhập, 50032 tự ngừng tài khoản của mình, 50033 dữ liệu nhập không hợp lệ).
+Các thủ tục báo lỗi bằng mã 50001 đến 50044 (50034 mã voucher không tồn tại, 50035 đã dùng, 50036 hết hạn / chưa tới ngày / đã tắt, 50037 ngày đã chốt tiền nên không đổi phân ca, 50038 số phải thu đã đổi từ lúc mở trang, 50040 đặt ngoài giờ mở cửa, 50041 nhân viên đã ngừng, 50043 giờ đặt không đúng mốc 30 phút, 50044 check-in ngoài giờ mở cửa). Ứng dụng dịch các mã này sang câu thông báo tiếng Anh hoặc tiếng Việt trong hàm `Db.Describe` (`Business/Db.cs`). Danh sách mã lỗi có ở đầu phần thủ tục trong `schema.sql` (50001–50011) và trong phần chú thích của `lenhcosodulieu.sql` (50012–50016 ở đầu file, 50017–50019 ở phần đặt chỗ đợt 1) và trong `upd1_2.sql` (50020 gia hạn quá giờ đóng cửa, 50021 gia hạn đè lịch đặt kế tiếp, 50042 khách vãng lai hẹn về muộn hơn lịch kế tiếp, 50022 hết thẻ rung, 50023 đơn rỗng, 50024 món ngừng bán, 50025 sai bước pha chế, 50026 chỉ chủ quán, 50027 PIN đang bị khóa, 50028 đã vào ca, 50029 chưa vào ca, 50030 trùng SĐT khách, 50031 trùng tên đăng nhập, 50032 tự ngừng tài khoản của mình, 50033 dữ liệu nhập không hợp lệ).
 
 Muốn tạo lại database từ đầu (sẽ mất toàn bộ dữ liệu):
 
@@ -329,7 +329,7 @@ ALTER DATABASE StudyCafe SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
 DROP DATABASE StudyCafe;
 ```
 
-Sau đó bấm đúp lại `TaoDatabase.bat` (hoặc chạy lại `schema.sql`, `seed.sql`, `lenhcosodulieu.sql`).
+Sau đó bấm đúp lại `TaoDatabase.bat` (hoặc chạy lại `schema.sql`, `seed.sql`, `lenhcosodulieu.sql`, `upd1_2.sql`).
 
 ## Cấu trúc thư mục
 
@@ -357,6 +357,7 @@ StudyCafe/
     │   ├── baseline.sql           Câu SELECT ghi số doanh thu theo ngày, để so trước / sau khi cập nhật
     │   ├── test.sql               Kiểm tra quy tắc đặt chỗ, check-in, check-out
     │   ├── run-tests.ps1          Chạy kiểm tra trên một database tạm
+    │   ├── test-rerun-*.sql       Kiểm tra chạy lại bản nâng cấp (run-tests.ps1 tự gọi)
     │   └── test-race.ps1          Kiểm tra chốt ca và đổi ca cùng lúc (database tạm)
     ├── Frontend/                  Lớp 3 – giao diện
     │   ├── AppHeader.cs           Lớp AppPage: thanh trên dùng chung, tải lại dữ liệu, điều hướng
@@ -399,7 +400,7 @@ Kiểm tra các quy tắc đặt chỗ và check-in trên một database tạm t
 powershell -ExecutionPolicy Bypass -File StudyCafe_Ver1\Database\run-tests.ps1
 ```
 
-Kết quả đúng in ra dòng `ALL TESTS PASSED`. Lưu ý: nhóm kiểm tra gia hạn giờ cần giờ đóng cửa còn ở phía trước, nên chạy sát nửa đêm (sau khoảng 23:00) có thể báo lỗi 50020 dù mã không sai.
+Kết quả đúng in ra dòng `ALL TESTS PASSED`, rồi `RERUN OK` (chạy lại bản nâng cấp không thêm lại món, phòng đã đổi tên). Lưu ý: nhóm kiểm tra gia hạn giờ cần giờ đóng cửa còn ở phía trước, nên chạy sát nửa đêm (sau khoảng 23:00) có thể báo lỗi 50020 dù mã không sai.
 
 Hai máy quản lý chốt ca và đổi ca cùng lúc cần nhiều phiên SQL nên kiểm tra riêng (tạo rồi xóa database `StudyCafe_Race`, đúng thì in `RACE OK`):
 
@@ -427,6 +428,7 @@ dotnet run --project checks/RulesCheck
 - UPD1.2: có đủ 5 phòng, Phòng 4 và Phòng 5 đúng sức chứa và giá.
 - UPD1.2 B: mỗi loại món mới có ít nhất 4 món; đơn quầy cấp thẻ 1, 2…; sai tổng tiền, đơn rỗng, sai bước pha bị từ chối; giao xong thì thẻ được dùng lại; hết 30 thẻ bị từ chối; check-in lưu giờ dự kiến về; khách vãng lai hẹn về muộn hơn lịch kế tiếp bị từ chối; gia hạn đè lịch kế tiếp hoặc quá giờ đóng cửa bị từ chối; gia hạn phiên từ lịch đặt kéo dài luôn lịch đó; khách quá giờ thì gia hạn tính từ lúc bấm.
 - UPD1.2 C: có PIN dùng thử; sai PIN hoặc mật khẩu 5 lần thì khóa, lúc khóa nhập đúng cũng bị từ chối; vào ca hai lần và tan ca khi chưa vào ca bị từ chối; thêm khách trùng SĐT bị từ chối; nhân viên sửa thực đơn bị từ chối; chủ quán tự ngừng tài khoản bị từ chối; bán gói tạo đúng đăng ký (60 ngày, 20 giờ) và hóa đơn loại `Goi`, sai giá bị từ chối; khuyến mãi chọn đúng một cái giảm nhiều nhất (không cộng dồn, bỏ qua khuyến mãi ngoài giờ, chưa đủ hóa đơn tối thiểu, chỉ thành viên, đang tắt); chốt hóa đơn lưu đúng khuyến mãi + giảm tay; khuyến mãi ngoài khung giờ không áp dụng.
+- Sửa 30/12: chỗ đang giữ cho lịch khác thì khách đến sớm không vào được; giờ đặt lẻ mốc 30 phút và check-in ngoài giờ mở cửa bị từ chối; nhân viên đã ngừng không đặt, hủy, gia hạn, pha chế, thêm hay sửa khách được; phút ngồi không bị dư 1 phút; quản lý chốt giờ ra cho người quên tan ca, cho nghỉ thì lượt chấm công đang mở tự chốt.
 
 Script cần `sqlcmd` (đi kèm SSMS hoặc cài riêng). Nếu SQL Server không phải `.\SQLEXPRESS`, thêm tham số `-Server <tên máy chủ>`.
 

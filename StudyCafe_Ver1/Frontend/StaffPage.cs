@@ -13,6 +13,8 @@ public class StaffPage : AppPage
     bool adding;
     string fName = "", fPhone = "", fUser = "", fPass = "";
     bool fOwner, fActive = true;
+    StaffRow? pinFor;       // đang đặt PIN cho người này
+    string fPin = "";
 
     protected override async Task<IEnumerable<View>> BuildBodyAsync()
     {
@@ -24,7 +26,8 @@ public class StaffPage : AppPage
         await Task.WhenAll(staff, shifts, assigned);
 
         var views = new List<View> { StaffCard(staff.Result) };
-        if (adding || editing != null) views.Add(FormCard());
+        if (adding || editing != null) views.Add(FormCard(shifts.Result));
+        if (pinFor != null) views.Add(PinCard(pinFor));
         views.Add(ShiftCard(staff.Result.Where(s => s.Active).ToList(), shifts.Result, assigned.Result, monday));
         return views;
     }
@@ -35,6 +38,7 @@ public class StaffPage : AppPage
         add.Clicked += async (s, e) =>
         {
             (adding, editing, fName, fPhone, fUser, fPass, fOwner, fActive) = (true, null, "", "", "", "", false, true);
+            pinFor = null;
             await ReloadAsync();
         };
 
@@ -48,17 +52,19 @@ public class StaffPage : AppPage
             edit.Clicked += async (o, e) =>
             {
                 (adding, editing, fName, fPhone, fUser, fPass, fOwner, fActive) = (false, s, s.Name, s.Phone ?? "", s.Username, "", s.IsOwner, s.Active);
+                pinFor = null;
                 await ReloadAsync();
             };
             var pin = Theme.SmallButton(L("Set PIN", "Đặt PIN"), primary: false);
-            pin.OnSave(async () => await SetPinAsync(s));
+            pin.Clicked += async (o, e) => { (adding, editing, pinFor, fPin) = (false, null, s, ""); await ReloadAsync(); };
             var buttons = new HorizontalStackLayout { Spacing = 6, HorizontalOptions = LayoutOptions.End, Children = { edit, pin } };
 
             var row = Columns((0.5, Cell(s.Id.ToString())), (1.6, Cell(s.Name, true)), (1.2, Cell(s.Username)),
                               (1, Cell(s.IsOwner ? L("Manager", "Quản lý") : L("Staff", "Nhân viên"))),
                               (1, Cell(s.Active ? L("Working", "Đang làm") : L("Left", "Đã nghỉ"))),
                               (0.7, Cell(s.HasPin ? L("Yes", "Có") : L("No", "Chưa"))),
-                              (1.1, Cell(AppState.Duration(TimeSpan.FromHours(s.WeekHours)))), (2, buttons));
+                              (1.1, Cell(AppState.Duration(TimeSpan.FromHours(s.WeekHours))
+                                         + (s.OpenSince < DateTime.Today ? L("\nno clock-out", "\nquên tan ca") : ""))), (2, buttons));
             row.Padding = new Thickness(0, 8);
             if (!s.Active) row.Opacity = 0.6;
             list.Add(Divider());
@@ -67,7 +73,7 @@ public class StaffPage : AppPage
         return Theme.CardBox(new VerticalStackLayout { Spacing = 14, Children = { CardHeader(L("Staff", "Nhân viên"), add), list } });
     }
 
-    View FormCard()
+    View FormCard(List<ShiftType> shifts)
     {
         Entry Box(string text, string placeholder, Action<string> set, bool password = false, Keyboard? keyboard = null)
         {
@@ -109,7 +115,7 @@ public class StaffPage : AppPage
         cancel.Clicked += async (s, e) => { (adding, editing) = (false, null); await ReloadAsync(); };
 
         var title = adding ? L("New staff", "Thêm nhân viên") : L($"Edit {editing!.Name}", $"Sửa {editing!.Name}");
-        return Theme.CardBox(new VerticalStackLayout
+        var form = new VerticalStackLayout
         {
             Spacing = 14,
             Children =
@@ -124,21 +130,63 @@ public class StaffPage : AppPage
                         (1, new VerticalStackLayout { Spacing = 6, Children = { Theme.FieldLabel(L("Status", "Trạng thái")), status } })),
                 new HorizontalStackLayout { Spacing = 10, Children = { save, cancel } }
             }
-        }, Theme.Soft);
+        };
+        if (editing?.OpenSince is { } since) form.Add(ClockOutRow(editing, since, shifts));
+        return Theme.CardBox(form, Theme.Soft);
     }
 
-    async Task SetPinAsync(StaffRow s)
+    /// Người này còn lượt chấm công chưa tan ca: quản lý chọn giờ ra (cùng ngày với giờ vào) rồi chốt.
+    View ClockOutRow(StaffRow s, DateTime since, List<ShiftType> shifts)
     {
-        var pin = await DisplayPromptAsync(L("Set PIN", "Đặt PIN"),
-            L($"New 4–6 digit PIN for {s.Name}. It also unlocks a locked PIN.", $"PIN mới 4–6 chữ số cho {s.Name}. Đặt lại cũng mở khóa nếu đang bị khóa."),
-            L("Save", "Lưu"), L("Cancel", "Hủy"), "••••", 6, Keyboard.Numeric);
-        if (pin == null) return;
-        if (pin.Length is < 4 or > 6 || !pin.All(char.IsDigit))
+        var closing = shifts.Count > 0 ? shifts.Max(x => x.End) : TimeSpan.FromHours(23);
+        var outAt = new TimePicker { Format = "HH:mm", Time = since.Date == DateTime.Today ? DateTime.Now.TimeOfDay : closing };
+        var close = Theme.SmallButton(L("Save clock-out", "Chốt giờ ra"), primary: false);
+        close.OnSave(async () =>
         {
-            await DisplayAlertAsync(L("Not saved", "Chưa lưu"), L("PIN has 4 to 6 digits.", "PIN gồm 4 đến 6 chữ số."), "OK");
-            return;
-        }
-        await TryAsync(() => Db.SetPinAsync(s.Id, pin), L($"New PIN saved for {s.Name}", $"Đã đặt PIN mới cho {s.Name}"));
+            if (await TryAsync(() => Db.CloseAttendanceAsync(s.Id, since.Date + (outAt.Time ?? closing))))
+            {
+                editing = null;
+                await ReloadAsync();
+            }
+        });
+        var field = Theme.Field(L($"Clocked in {since:HH:mm dd/MM}, not out yet. Left at", $"Vào ca {since:HH:mm dd/MM}, chưa tan ca. Giờ ra"), outAt, close);
+        field.HorizontalOptions = LayoutOptions.Start;
+        field.WidthRequest = 440; // đủ chỗ cho ô chọn giờ và nút
+        return field;
+    }
+
+    /// Đặt PIN trong trang thay vì hộp hỏi của hệ thống: hộp đó không che được chữ số đang gõ.
+    View PinCard(StaffRow s)
+    {
+        var pin = new Entry { Text = fPin, Placeholder = "••••", IsPassword = true, MaxLength = 6, Keyboard = Keyboard.Numeric };
+        pin.TextChanged += (o, e) => fPin = e.NewTextValue ?? "";
+        pin.Loaded += (o, e) => pin.Focus();
+        var save = Theme.PrimaryButton(L("Save", "Lưu"));
+        save.OnSave(async () =>
+        {
+            if (fPin.Length is < 4 or > 6 || !fPin.All(char.IsDigit))
+            {
+                await DisplayAlertAsync(L("Not saved", "Chưa lưu"), L("PIN has 4 to 6 digits.", "PIN gồm 4 đến 6 chữ số."), "OK");
+                return;
+            }
+            if (await TryAsync(() => Db.SetPinAsync(s.Id, fPin), L($"New PIN saved for {s.Name}", $"Đã đặt PIN mới cho {s.Name}")))
+            {
+                (pinFor, fPin) = (null, "");
+                await ReloadAsync();
+            }
+        });
+        var cancel = Theme.OutlineButton(L("Cancel", "Hủy"));
+        cancel.Clicked += async (o, e) => { (pinFor, fPin) = (null, ""); await ReloadAsync(); };
+        return Theme.CardBox(new VerticalStackLayout
+        {
+            Spacing = 14,
+            Children =
+            {
+                CardHeader(L($"Set PIN for {s.Name}", $"Đặt PIN cho {s.Name}")),
+                Theme.Field(L("New PIN (4–6 digits, also unlocks a locked PIN)", "PIN mới (4–6 chữ số, cũng mở khóa nếu đang bị khóa)"), pin),
+                new HorizontalStackLayout { Spacing = 10, Children = { save, cancel } }
+            }
+        }, Theme.Soft);
     }
 
     View ShiftCard(List<StaffRow> staff, List<ShiftType> shifts, List<ShiftAssignment> assigned, DateTime monday)

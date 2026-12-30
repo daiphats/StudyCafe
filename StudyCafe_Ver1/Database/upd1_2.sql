@@ -9,7 +9,9 @@ go
 
 set nocount on;
 
+-- phòng và món mẫu chỉ thêm ở lần nâng cấp đầu (chưa có cột Mon.HinhAnh): chạy lại không được thêm lại thứ quản lý đã đổi tên
 -- a3: thêm phòng nếu chưa có (so theo tên phòng, TenCho là unique)
+if col_length('Mon', 'HinhAnh') is null
 insert ChoNgoi (TenCho, Loai, SoNguoiToiDa, GiaGio)
 select v.TenCho, 'Phong', v.SoNguoi, v.GiaGio
 from (values (N'Phòng 4', 2, 50000), (N'Phòng 5', 8, 140000)) v(TenCho, SoNguoi, GiaGio)
@@ -29,12 +31,9 @@ go
      50024 món đã ngừng bán / số lượng sai    50025 đổi trạng thái pha chế không hợp lệ
    ===================================================================================================== */
 
--- b1: cột ảnh món
-if col_length('Mon', 'HinhAnh') is null
-    alter table Mon add HinhAnh varchar(100) null;
-go
-
 -- b1: loại món theo thực đơn mới. "Trà & Matcha" cũ đổi tên thành "Trà & Trà sữa" (giữ nguyên MaLoai và các món cũ)
+if col_length('Mon', 'HinhAnh') is null
+begin
 update LoaiMon set TenLoai = N'Trà & Trà sữa'
 where TenLoai = N'Trà & Matcha' and not exists (select 1 from LoaiMon where TenLoai = N'Trà & Trà sữa');
 
@@ -72,9 +71,15 @@ from (values
 ) v(TenLoai, TenMon, DonGia)
 join LoaiMon l on l.TenLoai = v.TenLoai
 where not exists (select 1 from Mon m where m.TenMon = v.TenMon);
+end
 go
 
--- b1: ảnh món. chỉ điền khi chưa có ảnh để không ghi đè ảnh quản lý đã đổi
+-- b1: cột ảnh món. thêm SAU phòng và món mẫu vì đây là dấu hiệu "đã nâng cấp" cho các lần chạy sau
+if col_length('Mon', 'HinhAnh') is null
+    alter table Mon add HinhAnh varchar(100) null;
+go
+
+-- b1: ảnh món. chỉ điền khi chưa món nào có ảnh, để không ghi đè ảnh quản lý đã đổi hoặc đã bỏ
 update m set HinhAnh = v.HinhAnh
 from Mon m join (values
     (N'Cà phê đen', 'ca_phe_den.jpg'), (N'Cà phê sữa', 'ca_phe_sua.jpg'), (N'Bạc xỉu', 'bac_xiu.jpg'),
@@ -92,7 +97,7 @@ from Mon m join (values
     (N'Khoai tây chiên', 'khoai_tay_chien.jpg'), (N'Snack khoai tây', 'snack_khoai_tay.jpg'), (N'Bánh flan', 'banh_flan.jpg'),
     (N'Trái cây dĩa', 'trai_cay_dia.jpg'), (N'Bánh chuối nướng', 'banh_chuoi_nuong.jpg'), (N'Croissant', 'croissant.jpg')
 ) v(TenMon, HinhAnh) on v.TenMon = m.TenMon
-where m.HinhAnh is null;
+where not exists (select 1 from Mon where HinhAnh is not null);
 go
 
 -- b3: HoaDon.MaPhien cho phép null (đơn quầy không có phiên). ràng buộc unique và khóa ngoại cũ do sql server tự đặt tên,
@@ -246,6 +251,17 @@ begin
 end
 go
 
+-- hủy lịch: như bản schema.sql, thêm kiểm tra nhân viên. @MaNV ở các thủ tục có "= null" để lời gọi cũ vẫn chạy; app luôn gửi.
+create or alter procedure sp_HuyDat @MaDat int, @MaNV int = null
+as
+begin
+    set nocount on;
+    if @MaNV is not null exec sp_kiemtranhanvien @MaNV;
+    update DatCho set TrangThai = 'DaHuy' where MaDat = @MaDat and TrangThai = 'DaDat';
+    if @@rowcount = 0 throw 50008, 'Lich', 1;
+end
+go
+
 -- b3: tạo đơn quầy trong một transaction: hóa đơn + món (giá lấy từ bảng Mon) + thanh toán + cấp thẻ rung.
 -- @mon: json dạng [{"m":1,"sl":2,"gc":"ít đá"}, ...] (m = MaMon, sl = số lượng, gc = ghi chú, có thể bỏ)
 -- @tongdaxem: số tiền (đã trừ voucher) nhân viên thấy trên màn hình; giá đổi giữa chừng thì từ chối (50013) như check-out.
@@ -310,10 +326,11 @@ end
 go
 
 -- b3: chuyển bước pha chế, chỉ được đi tới đúng bước kế tiếp: Cho → DangLam → Xong → DaGiao (thu hồi thẻ)
-create or alter procedure sp_doitrangthaipha @MaHD int, @trangthai varchar(10)
+create or alter procedure sp_doitrangthaipha @MaHD int, @trangthai varchar(10), @MaNV int = null
 as
 begin
     set nocount on;
+    if @MaNV is not null exec sp_kiemtranhanvien @MaNV;
     update HoaDon set TrangThaiPhaChe = @trangthai
     where MaHD = @MaHD and LoaiHD = 'Quay'
       and (   (TrangThaiPhaChe = 'Cho' and @trangthai = 'DangLam')
@@ -326,11 +343,12 @@ go
 -- b4: gia hạn phiên đang ngồi thêm @phut phút, tính từ giờ dự kiến về; chưa rõ hoặc đã quá giờ thì tính từ bây giờ.
 -- chặn khi quá giờ đóng cửa (ca muộn nhất trong CaLam) hoặc đè lên lịch đặt kế tiếp của chỗ đó.
 -- phiên nhận từ lịch đặt thì dời luôn giờ kết thúc lịch (DatCho.GioKT) để sơ đồ và lịch khớp nhau.
-create or alter procedure sp_giahan @MaPhien int, @phut int
+create or alter procedure sp_giahan @MaPhien int, @phut int, @MaNV int = null
 as
 begin
     set nocount on;
     set xact_abort on;
+    if @MaNV is not null exec sp_kiemtranhanvien @MaNV;
     declare @macho int, @madat int, @cu datetime2(0), @moi datetime2(0), @dong datetime2(0),
             @now datetime2(0) = sysdatetime();
     if @phut is null or @phut < 1 or @phut > 240 throw 50002, 'Gio', 1;
@@ -362,6 +380,7 @@ go
 -- b4: sp_CheckIn bản upd1.2 = bản upd1.1 (lenhcosodulieu.sql) + ghi giờ dự kiến về.
 --   phiên từ lịch đặt: giờ kết thúc lịch. vãng lai: @GioDuKienRa nhân viên chọn (null = chưa rõ).
 --   tham số cũ giữ nguyên tên và thứ tự, @GioDuKienRa thêm ở cuối nên app và test cũ vẫn gọi được.
+--   ngoài giờ mở cửa (CaLam) thì từ chối: 50044. chỗ đã đặt còn đang giữ cho lịch khác: 50009.
 create or alter procedure sp_CheckIn
     @MaNV int, @MaCho int = null, @MaDat int = null, @SDT varchar(15) = null, @HoTen nvarchar(100) = null,
     @MaChoMoi int = null, @GioDuKienRa datetime2(0) = null
@@ -370,6 +389,9 @@ begin
     set nocount on;
     set xact_abort on;
     exec sp_kiemtranhanvien @MaNV;
+    declare @mo time(0), @dong time(0), @gio time(0) = cast(sysdatetime() as time(0));
+    select @mo = min(GioBD), @dong = max(GioKT) from CaLam;
+    if @mo is not null and (@gio < @mo or @gio >= @dong) throw 50044, 'NgoaiGio', 1;
     exec sp_capnhatkhongden;
     begin tran;
         declare @makh int, @maphien int, @giobd datetime2(0), @giokt datetime2(0), @songuoi int, @loai varchar(5),
@@ -389,12 +411,16 @@ begin
                 if not exists (select 1 from ChoNgoi with (updlock, holdlock)
                                where MaCho = @MaChoMoi and HoatDong = 1 and Loai = @loai and SoNguoiToiDa >= @songuoi)
                     throw 50001, 'Cho', 1;
-                if exists (select 1 from DatCho d
-                           where d.MaCho = @MaChoMoi and d.MaDat <> @MaDat and d.TrangThai = 'DaDat'
-                             and @now < d.GioKT and @giokt > d.GioBD)
-                    throw 50005, 'TrungLich', 1;
                 update DatCho set MaCho = @MaChoMoi where MaDat = @MaDat;
                 set @MaCho = @MaChoMoi;
+            end
+            -- đến sớm mà chỗ còn đang giữ cho lịch khác (kể cả chỗ đã đặt) thì chưa vào được; lỗi thì cả transaction bị hủy
+            if exists (select 1 from DatCho d
+                       where d.MaCho = @MaCho and d.MaDat <> @MaDat and d.TrangThai = 'DaDat'
+                         and @now < d.GioKT and @giokt > d.GioBD)
+            begin
+                if @MaChoMoi is null throw 50009, 'CoLich', 1;
+                throw 50005, 'TrungLich', 1;
             end
             set @GioDuKienRa = @giokt;
         end
@@ -432,13 +458,15 @@ go
 -- bản sp_DatCho cập nhật (ghi đè bản trong lenhcosodulieu.sql):
 --   1. chặn đặt ngoài giờ mở cửa (CaLam: min(GioBD)..max(GioKT)) → lỗi 50040.
 --   2. chặn đặt chồng lên khách đang ngồi: @GioBD sớm hơn mốc muộn hơn giữa (now + 30 phút) và GioDuKienRa → lỗi 50006.
+--   3. giờ bắt đầu và kết thúc phải đúng mốc 30 phút → lỗi 50043.
 create or alter procedure sp_DatCho
     @MaDat int = null, @MaCho int, @SDT varchar(15), @HoTen nvarchar(100),
-    @GioBD datetime2(0), @GioKT datetime2(0), @SoNguoi int
+    @GioBD datetime2(0), @GioKT datetime2(0), @SoNguoi int, @MaNV int = null
 as
 begin
     set nocount on;
     set xact_abort on;
+    if @MaNV is not null exec sp_kiemtranhanvien @MaNV;
     exec sp_capnhatkhongden;
     begin tran;
         declare @succhua int, @makh int, @makhcu int, @now datetime2(0) = sysdatetime(),
@@ -454,6 +482,8 @@ begin
         select @mo = min(GioBD), @dong = max(GioKT) from CaLam;
         if @mo is not null and (cast(@GioBD as time(0)) < @mo or cast(@GioKT as time(0)) > @dong)
             throw 50040, 'NgoaiGio', 1;
+        if datediff(second, cast(@GioBD as date), @GioBD) % 1800 <> 0 or datediff(second, cast(@GioKT as date), @GioKT) % 1800 <> 0
+            throw 50043, 'Moc30', 1;
 
         -- trùng khi: batdaumoi < ketthuccu và ketthucmoi > batdaucu (chạm đầu mút vẫn hợp lệ)
         if exists (select 1 from DatCho d
@@ -505,6 +535,7 @@ go
      50032 không tự ngừng tài khoản của mình  50033 dữ liệu nhập không hợp lệ
      50039 mật khẩu đang bị khóa (sai 5 lần)
      50040 khung giờ đặt ngoài giờ mở cửa    50041 nhân viên đã ngừng hoạt động
+     50043 giờ đặt không đúng mốc 30 phút    50044 check-in ngoài giờ mở cửa
    ===================================================================================================== */
 
 -- c1: PIN quầy
@@ -610,11 +641,12 @@ end
 go
 
 -- c3: khách hàng
-create or alter procedure sp_themkhach @SDT varchar(15), @HoTen nvarchar(100)
+create or alter procedure sp_themkhach @SDT varchar(15), @HoTen nvarchar(100), @MaNV int = null
 as
 begin
     set nocount on;
     set xact_abort on;
+    if @MaNV is not null exec sp_kiemtranhanvien @MaNV;
     declare @makh int;
     if @SDT is null or len(@SDT) < 8 or @SDT like '%[^0-9]%' throw 50011, 'SDT', 1;
     if nullif(ltrim(rtrim(@HoTen)), N'') is null throw 50007, 'HoTen', 1;
@@ -627,10 +659,11 @@ begin
 end
 go
 
-create or alter procedure sp_suakhach @MaKH int, @HoTen nvarchar(100)
+create or alter procedure sp_suakhach @MaKH int, @HoTen nvarchar(100), @MaNV int = null
 as
 begin
     set nocount on;
+    if @MaNV is not null exec sp_kiemtranhanvien @MaNV;
     if nullif(ltrim(rtrim(@HoTen)), N'') is null throw 50007, 'HoTen', 1;
     update KhachHang set HoTen = ltrim(rtrim(@HoTen)) where MaKH = @MaKH;
     if @@rowcount = 0 throw 50033, 'khach', 1;
@@ -682,9 +715,23 @@ begin
                 KhoaMKDen = case when @MatKhauHash is null then KhoaMKDen end
             where MaNV = @MaNV;
             if @@rowcount = 0 throw 50033, 'nhanvien', 1;
+            -- đã nghỉ thì không tự tan ca được nữa: chốt luôn lượt đang mở
+            if @TrangThai = 0 update ChamCong set GioRa = sysdatetime() where MaNV = @MaNV and GioRa is null;
         end
     commit;
     select @MaNV as MaNV;
+end
+go
+
+-- quản lý chốt giờ ra cho người quên tan ca
+create or alter procedure sp_chottanca @MaNVChu int, @MaNV int, @GioRa datetime2(0)
+as
+begin
+    set nocount on;
+    exec sp_kiemtrachuquan @MaNVChu;
+    update ChamCong set GioRa = @GioRa
+    where MaNV = @MaNV and GioRa is null and @GioRa between GioVao and sysdatetime();
+    if @@rowcount = 0 throw 50033, 'giora', 1;
 end
 go
 

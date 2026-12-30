@@ -36,7 +36,8 @@ as
 return
 with phien as (
     select ps.MaPhien, ps.MaKH, ps.GioVao, c.TenCho, c.Loai, c.GiaGio, h.MaHD, h.TienMon,
-           case when datediff(minute, ps.GioVao, @luc) < 0 then 0 else datediff(minute, ps.GioVao, @luc) end as phutngoi
+           -- chia từ giây: datediff(minute) đếm số lần đổi phút nên có thể dư 1 phút
+           case when @luc < ps.GioVao then 0 else datediff(second, ps.GioVao, @luc) / 60 end as phutngoi
     from PhienSuDung ps
     join ChoNgoi c on c.MaCho = ps.MaCho
     join HoaDon h on h.MaPhien = ps.MaPhien

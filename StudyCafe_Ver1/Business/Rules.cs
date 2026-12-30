@@ -28,6 +28,20 @@ public static class Rules
     public static bool PickVoucher(decimal voucher, decimal promo, bool? choice) =>
         voucher > 0 && (promo <= 0 || (choice ?? voucher > promo));
 
+    /// Bật / tắt một ghi chú nhanh trong ghi chú của món (cách nhau bằng dấu phẩy).
+    /// "Ít đá" và "Không đá" trái nhau (đường cũng vậy) nên bấm cái này thì bỏ cái kia.
+    public static string ToggleNote(string notes, string note)
+    {
+        var parts = notes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (!parts.Remove(note))
+        {
+            if (note.StartsWith("Ít ")) parts.Remove("Không " + note["Ít ".Length..]);
+            if (note.StartsWith("Không ")) parts.Remove("Ít " + note["Không ".Length..]);
+            parts.Add(note);
+        }
+        return string.Join(", ", parts);
+    }
+
     /// Giỏ giữ món từ lúc bấm: lấy lại giá theo thực đơn mới, bỏ món đã ngừng bán. Trả tên các món bị bỏ.
     public static List<string> RefreshCart(List<CartLine> cart, IReadOnlyList<Dish> menu)
     {
