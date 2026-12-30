@@ -24,6 +24,7 @@ go
      b4  PhienSuDung.GioDuKienRa + gia hạn (+30 phút / +1 giờ), có kiểm tra lịch đặt kế tiếp và giờ đóng cửa
    mã lỗi mới (app dịch trong Db.Describe):
      50020 gia hạn quá giờ đóng cửa          50021 gia hạn đè lên lịch đặt kế tiếp của chỗ
+     50042 vãng lai hẹn về muộn hơn lịch kế tiếp (nội dung lỗi là giờ phải trả chỗ, ví dụ 15:00)
      50022 hết thẻ rung (cả 30 thẻ đang dùng) 50023 đơn quầy chưa có món
      50024 món đã ngừng bán / số lượng sai    50025 đổi trạng thái pha chế không hợp lệ
    ===================================================================================================== */
@@ -399,6 +400,11 @@ begin
             if exists (select 1 from DatCho where MaCho = @MaCho and TrangThai = 'DaDat'
                        and GioBD <= dateadd(minute, 30, @now) and @now <= dateadd(minute, 15, GioBD))
                 throw 50009, 'CoLich', 1;
+            -- hẹn về muộn hơn lịch kế tiếp thì từ chối; chưa rõ giờ về (null) thì vẫn cho vào, app nhắc trả chỗ
+            declare @ke datetime2(0) = (select min(GioBD) from DatCho
+                                        where MaCho = @MaCho and TrangThai = 'DaDat' and GioBD < @GioDuKienRa);
+            declare @giotra nvarchar(5) = convert(nvarchar(5), @ke, 108);
+            if @ke is not null throw 50042, @giotra, 1;
             if nullif(@SDT, '') is not null exec sp_LayKhach @SDT, @HoTen, @makh output;
         end
 

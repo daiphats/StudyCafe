@@ -272,6 +272,8 @@ public class BookingsPage : AppPage
         else if (!int.TryParse(people, out var n) || n < 1)
             hint = rooms ? L("Enter the number of people first to see the rooms that fit.", "Nhập số người trước để xem phòng vừa đủ.")
                          : L("Enter the number of people.", "Nhập số người.");
+        else if (rooms && allSpots.Where(s => s.IsRoom).Select(s => s.Capacity).DefaultIfEmpty(n).Max() is var largest && n > largest)
+            hint = L($"The largest room holds {largest} people. Please split the group.", $"Phòng lớn nhất chứa {largest} người, hãy chia nhóm.");
         else
         {
             try

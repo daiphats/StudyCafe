@@ -68,6 +68,8 @@ public static class Db
         50020 => AppState.L("Can't extend past closing time.", "Không gia hạn quá giờ đóng cửa được."),
         50021 => AppState.L("Can't extend: the next booking of this seat starts before then. Move the customer to another seat.",
                             "Không gia hạn được: chỗ này có lịch đặt kế tiếp trước giờ đó. Hãy chuyển khách sang chỗ khác."),
+        50042 => AppState.L($"This seat is booked at {sql.Message}. Choose an earlier leaving time or another seat.",
+                            $"Chỗ này có lịch đặt lúc {sql.Message}. Hãy chọn giờ về sớm hơn hoặc chỗ khác."),
         50022 => AppState.L("All 30 buzzers are in use. Collect a buzzer from a delivered order first.",
                             "Cả 30 thẻ rung đang được dùng. Hãy thu hồi thẻ của đơn đã giao trước."),
         50023 => AppState.L("The order is empty. Add at least one item.", "Đơn chưa có món nào. Hãy thêm ít nhất một món."),
@@ -704,7 +706,7 @@ public static class Db
                 WHERE dk.MaKH = k.MaKH AND dk.NgayHetHan >= CAST(SYSDATETIME() AS date) AND (dk.GioConLai IS NULL OR dk.GioConLai > 0)
                 ORDER BY dk.NgayHetHan)
         FROM KhachHang k
-        WHERE @q = N'' OR k.HoTen COLLATE Vietnamese_CI_AI LIKE N'%' + @q + N'%' OR k.SDT LIKE '%' + @q + '%'
+        WHERE @q = N'' OR CHARINDEX(@q, k.HoTen COLLATE Vietnamese_CI_AI) > 0 OR CHARINDEX(@q, k.SDT) > 0
         ORDER BY k.HoTen
         """, r => new CustomerRow(r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetInt32(3), r.GetDecimal(4), Text(r, 5)),
         ("@q", search.Trim()));

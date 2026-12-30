@@ -12,7 +12,9 @@ public class CheckInPage : ContentPage
     readonly Label note = Theme.MutedLabel("", 12.5);
     readonly Button confirm = Theme.PrimaryButton("Check-in");
     readonly Picker leaveAt = new();
+    readonly DateTime opened = DateTime.Now;
     List<DateTime?> leaveOptions = [];
+    TimeSpan closing = TimeSpan.FromHours(23);
     int? selected;
 
     public CheckInPage(IReadOnlyList<Spot> spots, int? spotId, Func<Task> onDone)
@@ -28,6 +30,14 @@ public class CheckInPage : ContentPage
         confirm.OnSave(async () =>
         {
             if (selected is not { } chosen) return;
+            // Khách chỉ lưu được khi có SĐT: nhắc nhân viên thay vì lặng lẽ bỏ tên
+            if (customer.Name.Length > 0 && customer.Phone.Length == 0)
+            {
+                await Dialogs.AlertAsync(this, "Check-in",
+                    L("Enter the phone number to save this customer, or clear the name to check in as a walk-in.",
+                      "Hãy nhập SĐT để lưu khách này, hoặc xóa tên để check-in khách vãng lai."));
+                return;
+            }
             confirm.IsEnabled = false;
             try
             {
@@ -86,27 +96,36 @@ public class CheckInPage : ContentPage
         Content = new ScrollView { Content = new Grid { Padding = new Thickness(24), Children = { card } } };
     }
 
-    /// Các mốc +1 giờ … tới giờ đóng cửa, chọn sẵn +2 giờ. Database tự lấy giờ kết thúc lịch nếu khách check-in từ lịch đặt.
     async Task LoadLeaveOptionsAsync()
     {
-        var close = TimeSpan.FromHours(23);
-        try { close = (await Db.OpeningHoursAsync()).Close; } catch { /* lỗi đọc giờ mở cửa: dùng 23:00 như Db.OpeningHoursAsync */ }
-        var now = DateTime.Now;
-        var closeAt = now.Date + close;
+        try { closing = (await Db.OpeningHoursAsync()).Close; } catch { /* lỗi đọc giờ mở cửa: dùng 23:00 như Db.OpeningHoursAsync */ }
+        ShowLeaveOptions();
+    }
+
+    /// Các mốc +1 giờ … tới giờ đóng cửa hoặc lịch kế tiếp của chỗ đang chọn (muộn hơn thì sp_CheckIn từ chối, lỗi 50042),
+    /// chọn sẵn +2 giờ; đổi chỗ thì giữ mốc đã chọn nếu còn dùng được. Database tự lấy giờ kết thúc lịch nếu khách check-in từ lịch đặt.
+    void ShowLeaveOptions()
+    {
+        int before = leaveAt.SelectedIndex;
+        var kept = before >= 0 ? leaveOptions[before] : null;
+        var closeAt = opened.Date + closing;
+        var next = spots.FirstOrDefault(s => s.Id == selected)?.Next?.Start;
+        var last = next < closeAt ? next.Value : closeAt;
         leaveOptions = [null];
         var labels = new List<string> { L("Not sure yet", "Chưa rõ") };
-        for (int h = 1; h <= 8 && now.AddHours(h) <= closeAt; h++)
+        for (int h = 1; h <= 8 && opened.AddHours(h) <= last; h++)
         {
-            leaveOptions.Add(now.AddHours(h));
-            labels.Add($"{now.AddHours(h):HH:mm} · {AppState.Duration(TimeSpan.FromHours(h))}");
+            leaveOptions.Add(opened.AddHours(h));
+            labels.Add($"{opened.AddHours(h):HH:mm} · {AppState.Duration(TimeSpan.FromHours(h))}");
         }
-        if (closeAt > now && !leaveOptions.Contains(closeAt) && closeAt < now.AddHours(9))
+        if (last > opened && !leaveOptions.Contains(last) && last < opened.AddHours(9))
         {
-            leaveOptions.Add(closeAt);
-            labels.Add($"{closeAt:HH:mm} · {L("closing", "đóng cửa")}");
+            leaveOptions.Add(last);
+            labels.Add($"{last:HH:mm} · {(last == next ? L("next booking", "lịch kế tiếp") : L("closing", "đóng cửa"))}");
         }
         leaveAt.ItemsSource = labels;
-        leaveAt.SelectedIndex = leaveOptions.Count > 2 ? 2 : leaveOptions.Count - 1; // +2 giờ, gần đóng cửa thì lấy mốc cuối
+        int keep = before >= 0 ? leaveOptions.IndexOf(kept) : -1;
+        leaveAt.SelectedIndex = keep >= 0 ? keep : leaveOptions.Count > 2 ? 2 : leaveOptions.Count - 1; // +2 giờ, gần đóng cửa thì lấy mốc cuối
     }
 
     /// Chọn chỗ ngồi chung trống đầu tiên không có lịch đặt trong 2 giờ tới (mục 2.1).
@@ -155,5 +174,6 @@ public class CheckInPage : ContentPage
             note.IsVisible = true;
         }
         else note.IsVisible = false;
+        ShowLeaveOptions();
     }
 }

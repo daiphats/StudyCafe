@@ -216,6 +216,17 @@ begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
 if @err <> 50021 throw 51037, 'FAIL: gia han de len lich ke tiep', 1;
 if (select GioDuKienRa from PhienSuDung where MaPhien = @p10) <> @ra throw 51038, 'FAIL: gia han loi van ghi', 1;
 
+-- 51086 (Lỗi 10): vãng lai hẹn về muộn hơn lịch kế tiếp bị chặn và báo đúng giờ phải trả chỗ; về đúng giờ đó hoặc chưa rõ thì được
+declare @ke13 datetime2(0) = dateadd(minute, 60, @n4), @tre13 datetime2(0) = dateadd(minute, 61, @n4), @loinhan nvarchar(200);
+insert DatCho (MaCho, MaKH, GioBD, GioKT, SoNguoi) values
+ (13, 2, @ke13, dateadd(minute, 120, @n4), 1), (14, 2, @ke13, dateadd(minute, 120, @n4), 1);
+set @err = 0;
+begin try exec sp_CheckIn @MaNV = 1, @MaCho = 13, @GioDuKienRa = @tre13; end try
+begin catch select @err = error_number(), @loinhan = error_message(); if @@trancount > 0 rollback; end catch
+if @err <> 50042 or @loinhan <> convert(nvarchar(5), @ke13, 108) throw 51086, 'FAIL: vang lai lan lich ke tiep', 1;
+exec sp_CheckIn @MaNV = 1, @MaCho = 13, @GioDuKienRa = @ke13;
+exec sp_CheckIn @MaNV = 1, @MaCho = 14;
+
 -- phiên từ lịch đặt: giờ về = giờ kết thúc lịch; gia hạn dời luôn giờ kết thúc lịch
 insert DatCho (MaCho, MaKH, GioBD, GioKT, SoNguoi) values (12, 4, dateadd(minute, -5, @n4), dateadd(minute, 25, @n4), 1);
 declare @b12 int = scope_identity();
@@ -239,6 +250,8 @@ set @err = 0;
 begin try exec sp_giahan @p12, 60; end try
 begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
 if @err <> 50020 and cast(dateadd(minute, 60, @n4) as date) = cast(@n4 as date) throw 51041, 'FAIL: gia han qua gio dong cua', 1;
+-- trả lại giờ ca như seed.sql, để các test sau không phụ thuộc giờ chạy
+update CaLam set GioKT = case MaCa when 1 then '12:00' when 2 then '18:00' else '23:00' end;
 
 -- ===== upd1.2 – giai đoạn c =====
 -- c1: PIN dùng thử đã có; sai 5 lần liên tiếp thì khóa, lúc khóa PIN đúng cũng bị từ chối

@@ -37,7 +37,7 @@
 - Lịch quá 15 phút giữ chỗ mà khách chưa đến tự chuyển thành "Không đến" và trả chỗ cho người khác.
 - Check-in lịch đặt khi chỗ đó vẫn còn người ngồi: chọn chuyển khách sang một chỗ trống khác cùng loại.
 - Một khách (cùng SĐT) không giữ được hai chỗ trùng giờ; đổi lịch không đổi được sang khách khác.
-- Check-in khách vãng lai vào chỗ có lịch đặt sau trong ngày thì app nhắc giờ phải trả chỗ; thẻ Nhắc nhở báo khi chỗ sắp có khách đặt mà người cũ chưa về.
+- Check-in khách vãng lai vào chỗ có lịch đặt sau trong ngày thì app nhắc giờ phải trả chỗ và không nhận giờ về muộn hơn lịch đó; thẻ Nhắc nhở báo khi chỗ sắp có khách đặt mà người cũ chưa về.
 - Hộp thoại lỗi đăng nhập là hộp thoại khóa: form đăng nhập giữ nguyên phía sau, nút X của cửa sổ và Alt+F4 không có tác dụng cho tới khi bấm OK.
 
 **Mới trong bản UPD1.2 – Giai đoạn A**
@@ -241,13 +241,14 @@ Các quy tắc dưới đây được kiểm tra trong thủ tục SQL nên luô
 - Chỉ đổi hoặc hủy được lịch đang ở trạng thái "Đã đặt". Đổi lịch không đổi được khách; muốn đổi khách thì hủy rồi đặt lịch mới.
 - Phòng nhóm: app chọn sẵn phòng nhỏ nhất đủ chỗ và nhắc khi nhóm nhỏ chọn phòng lớn hơn cần thiết.
 - Đặt ghế chung luôn là 1 người, không hỏi số người. Đặt phòng phải nhập số người trước, rồi mới chọn được phòng.
-- Không còn chỗ trong khung giờ đã chọn: app thử các mốc 30 phút trong vòng 3 giờ trước và sau (giữ nguyên thời lượng) và gợi ý tối đa 3 lựa chọn gần nhất.
+- Không còn chỗ trong khung giờ đã chọn: app thử các mốc 30 phút trong vòng 3 giờ trước và sau (giữ nguyên thời lượng) và gợi ý tối đa 3 lựa chọn gần nhất. Nhóm đông hơn phòng lớn nhất thì app báo sức chứa và nhắc chia nhóm, không gợi ý giờ khác.
 
 **Check-in**
 
 - Khách đã đặt: check-in được từ 30 phút trước giờ đặt đến 15 phút sau giờ đặt. Quá 15 phút mà chưa đến thì lịch thành "Không đến" và chỗ được trả lại; khách đến muộn hơn thì check-in như khách đến thẳng.
 - Chỗ đã đặt vẫn còn người ngồi lúc khách đặt tới: chuyển khách đặt sang chỗ trống khác cùng loại, đủ sức chứa.
-- Khách đến thẳng: chọn chỗ đang trống; không nhận vào chỗ có lịch đặt bắt đầu trong 30 phút tới hoặc đang trong 15 phút giữ chỗ. Chỗ có lịch đặt muộn hơn trong ngày thì app nhắc giờ khách phải trả chỗ.
+- Khách đến thẳng: chọn chỗ đang trống; không nhận vào chỗ có lịch đặt bắt đầu trong 30 phút tới hoặc đang trong 15 phút giữ chỗ. Chỗ có lịch đặt muộn hơn trong ngày thì app nhắc giờ khách phải trả chỗ; hẹn về muộn hơn giờ đó bị từ chối, chọn "Chưa rõ" thì vẫn vào được.
+- Khách đến thẳng có tên thì phải có SĐT; không có SĐT thì để trống cả tên (khách vãng lai).
 - Mỗi chỗ chỉ có tối đa một phiên đang mở.
 - Check-in tạo một phiên ngồi và một hóa đơn trống.
 
@@ -319,7 +320,7 @@ Bản UPD1.2 thêm bảng `ChamCong` (chấm công) và `KhuyenMai`, cột `Nhan
 
 Đã có database từ trước thì chạy lại `TaoDatabase.bat` (hoặc `upd1_2.sql`) trước khi mở bản app mới, nếu không trang Order, Check-out và Gói & KM sẽ báo lỗi.
 
-Các thủ tục báo lỗi bằng mã 50001 đến 50038 (50034 mã voucher không tồn tại, 50035 đã dùng, 50036 hết hạn / chưa tới ngày / đã tắt, 50037 ngày đã chốt tiền nên không đổi phân ca, 50038 số phải thu đã đổi từ lúc mở trang). Ứng dụng dịch các mã này sang câu thông báo tiếng Anh hoặc tiếng Việt trong hàm `Db.Describe` (`Business/Db.cs`). Danh sách mã lỗi có ở đầu phần thủ tục trong `schema.sql` (50001–50011) và trong phần chú thích của `lenhcosodulieu.sql` (50012–50016 ở đầu file, 50017–50019 ở phần đặt chỗ đợt 1) và trong `upd1_2.sql` (50020 gia hạn quá giờ đóng cửa, 50021 gia hạn đè lịch đặt kế tiếp, 50022 hết thẻ rung, 50023 đơn rỗng, 50024 món ngừng bán, 50025 sai bước pha chế, 50026 chỉ chủ quán, 50027 PIN đang bị khóa, 50028 đã vào ca, 50029 chưa vào ca, 50030 trùng SĐT khách, 50031 trùng tên đăng nhập, 50032 tự ngừng tài khoản của mình, 50033 dữ liệu nhập không hợp lệ).
+Các thủ tục báo lỗi bằng mã 50001 đến 50039 và 50042 (50034 mã voucher không tồn tại, 50035 đã dùng, 50036 hết hạn / chưa tới ngày / đã tắt, 50037 ngày đã chốt tiền nên không đổi phân ca, 50038 số phải thu đã đổi từ lúc mở trang). Ứng dụng dịch các mã này sang câu thông báo tiếng Anh hoặc tiếng Việt trong hàm `Db.Describe` (`Business/Db.cs`). Danh sách mã lỗi có ở đầu phần thủ tục trong `schema.sql` (50001–50011) và trong phần chú thích của `lenhcosodulieu.sql` (50012–50016 ở đầu file, 50017–50019 ở phần đặt chỗ đợt 1) và trong `upd1_2.sql` (50020 gia hạn quá giờ đóng cửa, 50021 gia hạn đè lịch đặt kế tiếp, 50042 khách vãng lai hẹn về muộn hơn lịch kế tiếp, 50022 hết thẻ rung, 50023 đơn rỗng, 50024 món ngừng bán, 50025 sai bước pha chế, 50026 chỉ chủ quán, 50027 PIN đang bị khóa, 50028 đã vào ca, 50029 chưa vào ca, 50030 trùng SĐT khách, 50031 trùng tên đăng nhập, 50032 tự ngừng tài khoản của mình, 50033 dữ liệu nhập không hợp lệ).
 
 Muốn tạo lại database từ đầu (sẽ mất toàn bộ dữ liệu):
 
@@ -424,7 +425,7 @@ dotnet run --project checks/RulesCheck
 - Đặt chỗ: cùng khách đặt trùng giờ bị từ chối; đổi lịch sang khách khác bị từ chối; đặt quá 14 ngày bị từ chối; lịch quá giờ giữ chỗ thành "Không đến"; check-in chuyển sang chỗ khác khi chỗ đặt còn người.
 - Check-out: tính tối thiểu 30 phút; số tiền đổi so với lúc xem thì bị từ chối; thanh toán hai lần bị từ chối; trừ đúng giờ gói thành viên.
 - UPD1.2: có đủ 5 phòng, Phòng 4 và Phòng 5 đúng sức chứa và giá.
-- UPD1.2 B: mỗi loại món mới có ít nhất 4 món; đơn quầy cấp thẻ 1, 2…; sai tổng tiền, đơn rỗng, sai bước pha bị từ chối; giao xong thì thẻ được dùng lại; hết 30 thẻ bị từ chối; check-in lưu giờ dự kiến về; gia hạn đè lịch kế tiếp hoặc quá giờ đóng cửa bị từ chối; gia hạn phiên từ lịch đặt kéo dài luôn lịch đó; khách quá giờ thì gia hạn tính từ lúc bấm.
+- UPD1.2 B: mỗi loại món mới có ít nhất 4 món; đơn quầy cấp thẻ 1, 2…; sai tổng tiền, đơn rỗng, sai bước pha bị từ chối; giao xong thì thẻ được dùng lại; hết 30 thẻ bị từ chối; check-in lưu giờ dự kiến về; khách vãng lai hẹn về muộn hơn lịch kế tiếp bị từ chối; gia hạn đè lịch kế tiếp hoặc quá giờ đóng cửa bị từ chối; gia hạn phiên từ lịch đặt kéo dài luôn lịch đó; khách quá giờ thì gia hạn tính từ lúc bấm.
 - UPD1.2 C: có PIN dùng thử; sai PIN hoặc mật khẩu 5 lần thì khóa, lúc khóa nhập đúng cũng bị từ chối; vào ca hai lần và tan ca khi chưa vào ca bị từ chối; thêm khách trùng SĐT bị từ chối; nhân viên sửa thực đơn bị từ chối; chủ quán tự ngừng tài khoản bị từ chối; bán gói tạo đúng đăng ký (60 ngày, 20 giờ) và hóa đơn loại `Goi`, sai giá bị từ chối; khuyến mãi chọn đúng một cái giảm nhiều nhất (không cộng dồn, bỏ qua khuyến mãi ngoài giờ, chưa đủ hóa đơn tối thiểu, chỉ thành viên, đang tắt); chốt hóa đơn lưu đúng khuyến mãi + giảm tay; khuyến mãi ngoài khung giờ không áp dụng.
 
 Script cần `sqlcmd` (đi kèm SSMS hoặc cài riêng). Nếu SQL Server không phải `.\SQLEXPRESS`, thêm tham số `-Server <tên máy chủ>`.
