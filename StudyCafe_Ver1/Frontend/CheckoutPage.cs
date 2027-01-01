@@ -59,8 +59,11 @@ public class CheckoutPage : ContentPage
     // =====================================================================
     // ĐỌC DỮ LIỆU
     // =====================================================================
+    int loadVersion;
+
     async Task LoadAsync()
     {
+        int version = ++loadVersion;
         try
         {
             sessions = await Db.SessionsAsync();
@@ -78,11 +81,13 @@ public class CheckoutPage : ContentPage
             batches = await Db.VoucherBatchesAsync();
             if (sessionId is { } id)
             {
-                preview = await Db.CheckoutPreviewAsync(id);
-                lines = await Db.BillAsync(id);
+                var freshPreview = await Db.CheckoutPreviewAsync(id);
+                var freshLines = await Db.BillAsync(id);
+                if (version != loadVersion) return;
+                (preview, lines) = (freshPreview, freshLines);
                 if (voucher.Code is { } code) await VoucherBox.CheckAsync(voucher, code, preview.Subtotal);
             }
-            Render();
+            if (version == loadVersion) Render();
         }
         catch (Exception ex)
         {

@@ -12,6 +12,11 @@ public class MenuAdminPage : AppPage
     MenuItem? form;   // null = không mở form; Id = 0 = món mới
     string fName = "", fPrice = "", fImage = "";
 
+    protected override void ResetState()
+    {
+        form = null;
+    }
+
     protected override async Task<IEnumerable<View>> BuildBodyAsync()
     {
         if (!AppState.InManager) return OwnerOnly();
@@ -26,6 +31,7 @@ public class MenuAdminPage : AppPage
         var add = Theme.SmallButton(L("+ New item", "+ Thêm món"), primary: true);
         add.Clicked += async (s, e) =>
         {
+            if (categories.Count == 0) return;
             form = new MenuItem(0, categoryFilter ?? categories.First().Id, "", "", 0, null, true);
             (fName, fPrice, fImage) = ("", "", "");
             await ReloadAsync();
@@ -95,11 +101,7 @@ public class MenuAdminPage : AppPage
                 return;
             }
             var item = form! with { Name = fName.Trim(), Price = newPrice, Image = fImage.Trim().Length == 0 ? null : fImage.Trim() };
-            if (await TryAsync(() => Db.SaveMenuItemAsync(item)))
-            {
-                form = null;
-                await ReloadAsync();
-            }
+            await TryAsync(() => Db.SaveMenuItemAsync(item), onSaved: () => form = null);
         });
         var cancel = Theme.OutlineButton(L("Cancel", "Hủy"));
         cancel.Clicked += async (s, e) => { form = null; await ReloadAsync(); };

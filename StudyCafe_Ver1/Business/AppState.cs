@@ -36,6 +36,7 @@ public static class AppState
     /// 2 giờ 15 phút → "2h 15m" (EN) hoặc "2 giờ 15" (VI)
     public static string Duration(TimeSpan time)
     {
+        if (time < TimeSpan.Zero) time = TimeSpan.Zero; // đồng hồ máy lệch với SQL Server
         int h = (int)time.TotalHours;
         int m = time.Minutes;
         if (IsEnglish) return h > 0 ? $"{h}h {m}m" : $"{m}m";

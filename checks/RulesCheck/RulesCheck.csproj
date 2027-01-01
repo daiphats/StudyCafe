@@ -7,6 +7,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\..\StudyCafe_Ver1\Business\AppState.cs" Link="AppState.cs" />
     <Compile Include="..\..\StudyCafe_Ver1\Business\Models.cs" Link="Models.cs" />
     <Compile Include="..\..\StudyCafe_Ver1\Business\Rules.cs" Link="Rules.cs" />
   </ItemGroup>

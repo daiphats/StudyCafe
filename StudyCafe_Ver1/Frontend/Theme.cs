@@ -350,7 +350,7 @@ public static class Theme
             Content = Icon(Icons.User, PlaceholderIcon, size * 0.45),
             VerticalOptions = LayoutOptions.Center
         };
-        SemanticProperties.SetDescription(b, "Ảnh đại diện nhân viên");
+        SemanticProperties.SetDescription(b, AppState.L("Staff photo", "Ảnh đại diện nhân viên"));
         return b;
     }
 

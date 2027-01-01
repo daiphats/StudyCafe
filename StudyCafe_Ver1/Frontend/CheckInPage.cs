@@ -86,15 +86,23 @@ public class CheckInPage : ContentPage
                 map,
                 note,
                 customer.View,
-                leaveField,
-                new HorizontalStackLayout { Spacing = 10, Children = { confirm, close } }
+                leaveField
             }
         }, padding: new Thickness(28));
         card.WidthRequest = 780;
         card.HorizontalOptions = LayoutOptions.Center;
         card.VerticalOptions = LayoutOptions.Center;
 
-        Content = new ScrollView { Content = new Grid { Padding = new Thickness(24), Children = { card } } };
+        // hai nút nằm ngoài vùng cuộn để cửa sổ thấp vẫn thấy
+        var actions = new HorizontalStackLayout
+        {
+            Spacing = 10, Padding = new Thickness(24, 12),
+            HorizontalOptions = LayoutOptions.Center, Children = { confirm, close }
+        };
+        var page = new Grid { RowDefinitions = { new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) } };
+        page.Add(new ScrollView { Content = new Grid { Padding = new Thickness(24, 24, 24, 0), Children = { card } } }, 0, 0);
+        page.Add(actions, 0, 1);
+        Content = page;
     }
 
     async Task LoadLeaveOptionsAsync()

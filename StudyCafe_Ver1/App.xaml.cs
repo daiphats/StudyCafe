@@ -52,6 +52,7 @@ public partial class App : Application
     {
         while (shell.Navigation.ModalStack.Count > 0) await shell.Navigation.PopModalAsync(false); // đóng mọi hộp đang mở (kể cả màn hình khóa)
         locked = false;
+        AppPage.UserVersion++;
         AppState.StaffId = 0;
         AppState.StaffName = "";
         AppState.Manager = null;
@@ -74,6 +75,7 @@ public partial class App : Application
     public async Task ExitManagerAsync()
     {
         AppState.Manager = null;
+        AppPage.UserVersion++;
         await shell.GoToAsync("//TongQuan", false);
     }
 
@@ -92,6 +94,7 @@ public partial class App : Application
         // Đang mở form đăng nhập quản lý thì đóng; đang ở khu quản lý thì mở khóa xong về quầy
         if (shell.Navigation.ModalStack.LastOrDefault() is ManagerLoginPage) await shell.Navigation.PopModalAsync(false);
         bool wasManager = AppState.InManager;
+        int staffBefore = AppState.StaffId;
         AppState.Manager = null;
         var page = new LockPage(
             onUnlocked: async () =>
@@ -99,6 +102,7 @@ public partial class App : Application
                 await shell.Navigation.PopModalAsync(false);
                 locked = false;
                 lastInput = DateTime.Now;
+                if (wasManager || AppState.StaffId != staffBefore) AppPage.UserVersion++; // cùng người mở khóa thì giữ giỏ món
                 if (wasManager) await shell.GoToAsync("//TongQuan", false);
                 if (shell.CurrentPage is AppPage current) await current.ReloadAsync(); // vẽ lại theo quyền của người mới
             },

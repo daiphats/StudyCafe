@@ -21,6 +21,7 @@ public class BookingsPage : AppPage
     int? spotId;
     DateTime day = FirstDay();
     TimeSpan start;
+    DateTime? movedFrom; // giờ cũ của lịch đang đổi, khi giờ đó không còn chọn được
     int minutes = 60;    // thời lượng đặt, bội số của 30 phút (UPD1.1 P6)
     string people = "1";
     string phone = "";
@@ -54,6 +55,7 @@ public class BookingsPage : AppPage
     protected override async Task<IEnumerable<View>> BuildBodyAsync()
     {
         Title = L("Bookings", "Đặt chỗ");
+        if (day < DateTime.Today) (day, listDay) = (FirstDay(), DateTime.Today);
         await Db.ExpireNoShowsAsync(); // UPD1.1 P1: lịch quá giờ giữ chỗ → không đến
 
         // UPD1.2 A4: ba truy vấn độc lập chạy song song
@@ -76,6 +78,12 @@ public class BookingsPage : AppPage
         listBox = new ContentView { Content = ListCard(bookingsTask.Result) };
         await RenderFormAsync();
         return new View[] { Columns((1.15, formBox), (1.6, listBox)) };
+    }
+
+    protected override void ResetState()
+    {
+        ResetForm();
+        listDay = DateTime.Today;
     }
 
     void ResetForm()
@@ -177,6 +185,13 @@ public class BookingsPage : AppPage
         suggestBox = new ContentView(); // tạo mới mỗi lần vẽ form: gắn lại ô cũ vào form mới làm WinUI văng app
         spotHint = Theme.MutedLabel("", 12.5);
         var customer = new CustomerInput(phone, name, optional: false, (p, n) => { phone = p; name = n; });
+        // N-02: giờ cũ của lịch đang đổi không còn chọn được thì form nhảy sang giờ khác, phải nói ra
+        var moved = Theme.MutedLabel("", 12.5);
+        moved.TextColor = Theme.OwnerText;
+        moved.IsVisible = editingId != null && movedFrom != null;
+        if (moved.IsVisible)
+            moved.Text = L($"The booked time {movedFrom:dd/MM HH:mm} can't be chosen any more. Check the new date and time before saving.",
+                           $"Giờ đã đặt {movedFrom:dd/MM HH:mm} không còn chọn được. Kiểm tra lại ngày giờ mới trước khi lưu.");
 
         summary = Theme.BodyLabel("");
         summary.FontFamily = Theme.FontSemiBold;
@@ -204,6 +219,7 @@ public class BookingsPage : AppPage
                 typeRow,
                 new VerticalStackLayout { Spacing = 6, Children = { Labeled(L("Date", "Ngày"), days), otherDay } },
                 Halves(Theme.Field(L("Start time", "Giờ bắt đầu"), startPicker), durationBox),
+                moved,
                 new VerticalStackLayout
                 {
                     Spacing = 10,
@@ -357,7 +373,7 @@ public class BookingsPage : AppPage
         spotHint.IsVisible = hint.Length > 0;
         summary.Text = i < 0
             ? (rooms ? L("Pick a free room above.", "Bấm chọn một phòng trống ở trên.") : L("Pick a free seat on the map above.", "Bấm chọn một chỗ trống trên sơ đồ."))
-            : $"{free[i].Name} · {day:dd/MM} · {start:hh\\:mm}–{End:hh\\:mm} ({AppState.Duration(TimeSpan.FromMinutes(minutes))}) · {L("about", "tạm tính")} {AppState.Money(Math.Round(free[i].Price * minutes / 60))}";
+            : $"{free[i].Name} · {day:dd/MM} · {start:hh\\:mm}–{End:hh\\:mm} ({AppState.Duration(TimeSpan.FromMinutes(minutes))}) · {L("about", "tạm tính")} {AppState.Money(Math.Round(free[i].Price * minutes / 60, MidpointRounding.AwayFromZero))}";
     }
 
     /// UPD1.1 P4: gợi ý phòng vừa đủ; cảnh báo khi nhóm nhỏ giữ phòng quá rộng mà vẫn còn phòng nhỏ hơn.
@@ -406,6 +422,7 @@ public class BookingsPage : AppPage
         spotId = booking.SpotId;
         day = booking.Start.Date < DateTime.Today ? DateTime.Today : booking.Start.Date;
         start = booking.Start.TimeOfDay;
+        movedFrom = Rules.MovedFrom(booking.Start, day, start, Slots(day));
         minutes = Math.Max(Step, (int)Math.Ceiling((booking.End - booking.Start).TotalMinutes / Step) * Step);
         people = booking.People.ToString();
         phone = booking.Phone;

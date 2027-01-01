@@ -73,11 +73,16 @@ public class StaffPage : AppPage
         return Theme.CardBox(new VerticalStackLayout { Spacing = 14, Children = { CardHeader(L("Staff", "Nhân viên"), add), list } });
     }
 
+    protected override void ResetState()
+    {
+        (adding, editing, pinFor, fPass, fPin) = (false, null, null, "", "");
+    }
+
     View FormCard(List<ShiftType> shifts)
     {
-        Entry Box(string text, string placeholder, Action<string> set, bool password = false, Keyboard? keyboard = null)
+        Entry Box(string text, string placeholder, Action<string> set, bool password = false, Keyboard? keyboard = null, int max = 100)
         {
-            var e = new Entry { Text = text, Placeholder = placeholder, IsPassword = password, MaxLength = 100, Keyboard = keyboard ?? Keyboard.Default };
+            var e = new Entry { Text = text, Placeholder = placeholder, IsPassword = password, MaxLength = max, Keyboard = keyboard ?? Keyboard.Default };
             e.TextChanged += (s, a) => set(a.NewTextValue ?? "");
             return e;
         }
@@ -99,17 +104,14 @@ public class StaffPage : AppPage
         var save = Theme.PrimaryButton(L("Save", "Lưu"));
         save.OnSave(async () =>
         {
-            if (adding && fPass.Length < 6)
+            if (!Rules.PasswordOk(adding, fPass))
             {
-                await DisplayAlertAsync(L("Not saved", "Chưa lưu"), L("A new staff member needs a password of at least 6 characters.",
-                                                                     "Nhân viên mới cần mật khẩu ít nhất 6 ký tự."), "OK");
+                await DisplayAlertAsync(L("Not saved", "Chưa lưu"), L("A password needs at least 6 characters.",
+                                                                     "Mật khẩu cần ít nhất 6 ký tự."), "OK");
                 return;
             }
-            if (await TryAsync(() => Db.SaveStaffAsync(editing?.Id, fName.Trim(), fPhone.Trim(), fUser.Trim(), fPass, fOwner, fActive)))
-            {
-                (adding, editing) = (false, null);
-                await ReloadAsync();
-            }
+            await TryAsync(() => Db.SaveStaffAsync(editing?.Id, fName.Trim(), fPhone.Trim(), fUser.Trim(), fPass, fOwner, fActive),
+                           onSaved: () => (adding, editing) = (false, null));
         });
         var cancel = Theme.OutlineButton(L("Cancel", "Hủy"));
         cancel.Clicked += async (s, e) => { (adding, editing) = (false, null); await ReloadAsync(); };
@@ -122,8 +124,8 @@ public class StaffPage : AppPage
             {
                 CardHeader(title),
                 Columns((1, Theme.Field(L("Name", "Họ tên"), Box(fName, L("e.g. Tran Kiet", "VD: Trần Kiệt"), v => fName = v))),
-                        (1, Theme.Field(L("Phone (optional)", "SĐT (không bắt buộc)"), Box(fPhone, "0901234567", v => fPhone = v, keyboard: Keyboard.Telephone)))),
-                Columns((1, Theme.Field(L("Username", "Tên đăng nhập"), Box(fUser, L("e.g. kiet", "VD: kiet"), v => fUser = v))),
+                        (1, Theme.Field(L("Phone (optional)", "SĐT (không bắt buộc)"), Box(fPhone, "0901234567", v => fPhone = v, keyboard: Keyboard.Telephone, max: 15)))),
+                Columns((1, Theme.Field(L("Username", "Tên đăng nhập"), Box(fUser, L("e.g. kiet", "VD: kiet"), v => fUser = v, max: 50))),
                         (1, Theme.Field(adding ? L("Password", "Mật khẩu") : L("New password (empty = keep)", "Mật khẩu mới (để trống = giữ)"),
                                         Box(fPass, "••••••", v => fPass = v, password: true)))),
                 Columns((1, new VerticalStackLayout { Spacing = 6, Children = { Theme.FieldLabel(L("Role", "Vai trò")), role } }),
@@ -143,11 +145,7 @@ public class StaffPage : AppPage
         var close = Theme.SmallButton(L("Save clock-out", "Chốt giờ ra"), primary: false);
         close.OnSave(async () =>
         {
-            if (await TryAsync(() => Db.CloseAttendanceAsync(s.Id, since.Date + (outAt.Time ?? closing))))
-            {
-                editing = null;
-                await ReloadAsync();
-            }
+            await TryAsync(() => Db.CloseAttendanceAsync(s.Id, since.Date + (outAt.Time ?? closing)), onSaved: () => editing = null);
         });
         var field = Theme.Field(L($"Clocked in {since:HH:mm dd/MM}, not out yet. Left at", $"Vào ca {since:HH:mm dd/MM}, chưa tan ca. Giờ ra"), outAt, close);
         field.HorizontalOptions = LayoutOptions.Start;
@@ -169,11 +167,8 @@ public class StaffPage : AppPage
                 await DisplayAlertAsync(L("Not saved", "Chưa lưu"), L("PIN has 4 to 6 digits.", "PIN gồm 4 đến 6 chữ số."), "OK");
                 return;
             }
-            if (await TryAsync(() => Db.SetPinAsync(s.Id, fPin), L($"New PIN saved for {s.Name}", $"Đã đặt PIN mới cho {s.Name}")))
-            {
-                (pinFor, fPin) = (null, "");
-                await ReloadAsync();
-            }
+            await TryAsync(() => Db.SetPinAsync(s.Id, fPin), L($"New PIN saved for {s.Name}", $"Đã đặt PIN mới cho {s.Name}"),
+                           () => (pinFor, fPin) = (null, ""));
         });
         var cancel = Theme.OutlineButton(L("Cancel", "Hủy"));
         cancel.Clicked += async (o, e) => { (pinFor, fPin) = (null, ""); await ReloadAsync(); };

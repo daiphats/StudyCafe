@@ -45,6 +45,11 @@ public class CustomersPage : AppPage
         return new View[] { Columns((1.4, ListCard()), (1, selected == null ? EmptyDetail() : DetailCard(selected, plans, visits, bookings))) };
     }
 
+    protected override void ResetState()
+    {
+        (adding, newName, newPhone) = (false, "", "");
+    }
+
     // ===== DANH SÁCH =====
     View ListCard()
     {
@@ -58,7 +63,11 @@ public class CustomersPage : AppPage
             int version = ++searchVersion;
             await Task.Delay(250); // chờ ngừng gõ rồi mới hỏi database
             if (version != searchVersion) return;
-            try { ShowList(await Db.CustomersAsync(search)); }
+            try
+            {
+                var rows = await Db.CustomersAsync(search);
+                if (version == searchVersion) ShowList(rows); // kết quả cũ về muộn thì bỏ
+            }
             catch (Exception ex) { listBox.Content = Theme.BodyLabel(Db.Describe(ex)); }
         };
 
@@ -79,11 +88,8 @@ public class CustomersPage : AppPage
         save.OnSave(async () =>
         {
             int id = 0;
-            if (await TryAsync(async () => id = await Db.AddCustomerAsync(newPhone.Trim(), newName.Trim())) && id > 0)
-            {
-                (selectedId, selectedPhone, adding, newName, newPhone) = (id, newPhone.Trim(), false, "", "");
-                await ReloadAsync();
-            }
+            await TryAsync(async () => id = await Db.AddCustomerAsync(newPhone.Trim(), newName.Trim()),
+                           onSaved: () => { if (id > 0) (selectedId, selectedPhone, adding, newName, newPhone) = (id, newPhone.Trim(), false, "", ""); });
         });
         return Theme.CardBox(new VerticalStackLayout
         {
@@ -152,7 +158,7 @@ public class CustomersPage : AppPage
         root.Add(Theme.FieldLabel(L("Upcoming bookings", "Lịch đặt sắp tới")));
         if (bookings.Count == 0) root.Add(Theme.EmptyState(L("No upcoming booking.", "Không có lịch đặt nào sắp tới."), 12.5));
         foreach (var b in bookings)
-            root.Add(Cell($"{b.Start:ddd dd/MM HH:mm}–{b.End:HH:mm} · {b.SpotName} · {b.People} {L("people", "người")}"));
+            root.Add(Cell($"{b.Start.ToString("ddd dd/MM HH:mm", AppState.Culture)}–{b.End:HH:mm} · {b.SpotName} · {b.People} {L("people", "người")}"));
 
         root.Add(Divider());
         root.Add(Theme.FieldLabel(L("Last 10 visits", "10 lần ghé gần nhất")));
