@@ -18,6 +18,7 @@ public class OrderPage : AppPage
 
     int? sessionId;
     readonly List<CartLine> cart = [];
+    bool saving; // đang ghi giỏ vào database: chưa nhận thay đổi giỏ, kẻo món vừa bấm bị xóa theo giỏ cũ
     List<Session> sessions = [];
     List<Dish> menu = [];
     List<BillLine> bill = [];
@@ -108,7 +109,7 @@ public class OrderPage : AppPage
     /// UPD1.2 A4: bấm chọn chỗ khác chỉ đọc hóa đơn của chỗ đó và vẽ lại 3 cột, không tải lại cả trang.
     async Task SelectSessionAsync(int id)
     {
-        if (id == sessionId) return;
+        if (saving || id == sessionId) return;
         Select(id);
         List<BillLine> lines = [];
         try { lines = await Db.BillAsync(id); }
@@ -322,6 +323,7 @@ public class OrderPage : AppPage
     // ===== GIỎ MÓN & HÓA ĐƠN =====
     void AddToCart(Dish dish)
     {
+        if (saving) return;
         // Gộp vào dòng cùng món chưa ghi chú; dòng đã có ghi chú giữ riêng
         var line = cart.FirstOrDefault(c => c.Dish.Id == dish.Id && c.Note.Length == 0);
         if (line == null) cart.Add(new CartLine(dish));
@@ -339,10 +341,10 @@ public class OrderPage : AppPage
         foreach (var line in cart)
         {
             var minus = Theme.SmallButton("−", primary: false);
-            minus.Clicked += (s, e) => { if (--line.Quantity == 0) cart.Remove(line); cartBox.Content = CartContent(); };
+            minus.Clicked += (s, e) => { if (saving) return; if (--line.Quantity == 0) cart.Remove(line); cartBox.Content = CartContent(); };
             SemanticProperties.SetDescription(minus, $"{L("Less", "Bớt")} {line.Dish.Name}");
             var plus = Theme.SmallButton("+", primary: false);
-            plus.Clicked += (s, e) => { line.Quantity++; cartBox.Content = CartContent(); };
+            plus.Clicked += (s, e) => { if (saving) return; line.Quantity++; cartBox.Content = CartContent(); };
             SemanticProperties.SetDescription(plus, $"{L("More", "Thêm")} {line.Dish.Name}");
 
             var quantity = Theme.BodyLabel(line.Quantity.ToString());
@@ -382,7 +384,9 @@ public class OrderPage : AppPage
         {
             save.IsEnabled = false; // tránh bấm hai lần gọi hai lượt
             var id = session!.Id;
-            await TryAsync(async () => { Db.ForgetMenu(); await Db.AddToBillAsync(id, cart); cart.Clear(); });
+            saving = true;
+            try { await TryAsync(async () => { Db.ForgetMenu(); await Db.AddToBillAsync(id, cart); cart.Clear(); }); }
+            finally { saving = false; }
         });
         box.Add(save);
 
@@ -443,6 +447,7 @@ public class OrderPage : AppPage
                     L("Paid", "Đã thu tiền"), L("Back", "Quay lại"))) return;
 
             pay.IsEnabled = false;
+            saving = true;
             Db.ForgetMenu(); // giá vừa đổi thì lần tải lại dưới đây lấy giá mới
             try
             {
@@ -458,6 +463,7 @@ public class OrderPage : AppPage
                 if (await AppPage.HandleStaffDisabledAsync(ex)) return;
                 if (voucher.Code is { } applied) await VoucherBox.CheckAsync(voucher, applied, total); // mã có thể vừa bị dùng
             }
+            finally { saving = false; }
             await ReloadAsync();
         }, L("Paying…", "Đang thanh toán…"));
         box.Add(pay);

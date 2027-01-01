@@ -196,7 +196,7 @@ sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -i StudyCafe_Ver1\Database\upd1_2.sql
 
 - `schema.sql` tạo database `StudyCafe`, các bảng và thủ tục bản đầu. Nếu database đã tồn tại, script dừng lại và không thay đổi gì.
 - `seed.sql` thêm dữ liệu mẫu: 30 chỗ ngồi, 3 phòng, 8 món, 4 khách, 2 gói thành viên và 2 tài khoản. Script chỉ chạy khi database còn trống.
-- `lenhcosodulieu.sql` (UPD1.1) thêm phần tính tiền, check-out, trạng thái "Không đến" và thay `sp_DatCho`, `sp_CheckIn` bằng bản mới. Chạy lại bao nhiêu lần cũng được, không mất dữ liệu.
+- `lenhcosodulieu.sql` (UPD1.1) thêm phần tính tiền và trạng thái "Không đến". Luôn chạy `upd1_2.sql` ngay sau file này. Chạy lại bao nhiêu lần cũng được, không mất dữ liệu.
 - `upd1_2.sql` (UPD1.2) thêm Phòng 4 (2 người, 50.000đ/giờ) và Phòng 5 (8 người, 140.000đ/giờ), loại món và món mới, cột ảnh món, đơn quầy với thẻ rung, giờ dự kiến về và gia hạn. Chạy lại được, không mất dữ liệu; phòng và món mẫu chỉ thêm ở lần đầu, nên món hay phòng quản lý đã đổi tên không bị thêm lại.
 
 **Bước 3. Tên SQL Server (thường không cần làm gì)**
@@ -267,7 +267,7 @@ Phần lớn quy tắc về đặt chỗ, tiền và quyền được kiểm tra
 
 - Giá giờ: chỗ ngồi chung 20.000đ/giờ; phòng 50.000đ, 80.000đ, 110.000đ, 140.000đ, 160.000đ/giờ (giá đổi được trong bảng `ChoNgoi`).
 - Ngồi tới 30 phút tính 30 phút; sau đó làm tròn lên mỗi 30 phút, mỗi mốc cho 5 phút ân hạn (ví dụ 1 giờ 04 phút tính 1 giờ, 1 giờ 06 phút tính 1 giờ 30). Quy tắc nằm ở `dbo.fn_sophuttinhtien` (SQL) và `Billing.ChargedMinutes` (`Business/Models.cs`), hai chỗ phải luôn giống nhau.
-- Gói thành viên còn hạn chỉ áp dụng cho chỗ ngồi chung: gói theo ngày miễn tiền chỗ; gói theo giờ trừ giờ trong gói trước, thiếu bao nhiêu thì tính tiền phần thiếu.
+- Gói thành viên còn hạn chỉ áp dụng cho chỗ ngồi chung: gói theo ngày miễn tiền chỗ; gói theo giờ trừ giờ trong gói trước, thiếu bao nhiêu thì tính tiền phần thiếu. Khách có nhiều gói giờ thì dùng gói đủ giờ cho cả phiên trước, rồi tới gói sắp hết hạn. Khách có gói theo ngày chỉ ngồi một chỗ chung một lúc; người đi cùng check-in như khách vãng lai.
 - Số tiền luôn do database tính. Nếu từ lúc xem hóa đơn đến lúc bấm thanh toán số tiền đã đổi (qua mốc giờ mới hoặc có món mới) thì bị từ chối, phải xem lại. Một phiên không thanh toán được hai lần.
 - Không gõ tay số tiền giảm được, kể cả quản lý (`sp_chothoadon` từ chối `@giamgia` khác 0). Giảm giá ngoài khuyến mãi phải có mã voucher.
 - Voucher: một mã dùng một lần, trừ trên cả hóa đơn (tiền chỗ + tiền món), không vượt hóa đơn, phần dư không hoàn lại. Đợt đã tắt hoặc ngoài hạn thì mã bị từ chối. Không dùng cho bán gói. Mã chỉ bị gạch khi thanh toán thành công và giảm được tiền (đơn 0đ thì mã còn nguyên). Khuyến mãi hết giờ trong lúc đang chọn thì voucher được trừ.
@@ -330,13 +330,13 @@ Thủ tục lưu trữ:
 | `sp_chottanca` | Quản lý chốt giờ ra cho người quên tan ca |
 | `sp_kiemtranhanvien` | Chặn nhân viên đã ngừng thao tác ở quầy |
 
-`sp_DatCho`, `sp_CheckIn`, `sp_HuyDat`, `sp_xemhoadon` và `sp_chothoadon` có bản cũ trong `schema.sql` hoặc `lenhcosodulieu.sql`; bản đang dùng là bản trong `upd1_2.sql` (ghi đè).
+`sp_DatCho`, `sp_CheckIn` và `sp_HuyDat` có bản cũ trong `schema.sql`; bản đang dùng là bản trong `upd1_2.sql` (ghi đè).
 
 Bản UPD1.2 thêm bảng `ChamCong` (chấm công) và `KhuyenMai`, cột `NhanVien.PinHash`, `HoaDon.MaKM`, `HoaDon.TienKM`, `DangKyGoi.MaHD`. Bản Khu Quản lý thêm bảng `LoPhieu`, `Phieu` (voucher) và `DoiChieuCa`.
 
 Đã có database từ trước thì chạy lại `TaoDatabase.bat` (hoặc `upd1_2.sql`) trước khi mở bản app mới, nếu không trang Order, Check-out và Gói & KM sẽ báo lỗi.
 
-Các thủ tục báo lỗi bằng mã 50001 đến 50044 (50034 mã voucher không tồn tại, 50035 đã dùng, 50036 hết hạn / chưa tới ngày / đã tắt, 50037 ngày đã chốt tiền nên không đổi phân ca, 50038 số phải thu đã đổi từ lúc mở trang, 50039 mật khẩu đang bị khóa, 50040 đặt ngoài giờ mở cửa, 50041 nhân viên đã ngừng, 50043 giờ đặt không đúng mốc 30 phút, 50044 check-in ngoài giờ mở cửa). Ứng dụng dịch các mã này sang câu thông báo tiếng Anh hoặc tiếng Việt trong hàm `Db.Describe` (`Business/Db.cs`). Danh sách mã lỗi có ở đầu phần thủ tục trong `schema.sql` (50001–50011) và trong phần chú thích của `lenhcosodulieu.sql` (50012–50016 ở đầu file, 50017–50019 ở phần đặt chỗ đợt 1) và trong `upd1_2.sql` (50020 gia hạn quá giờ đóng cửa, 50021 gia hạn đè lịch đặt kế tiếp, 50042 khách vãng lai hẹn về muộn hơn lịch kế tiếp, 50022 hết thẻ rung, 50023 đơn rỗng, 50024 món ngừng bán, 50025 sai bước pha chế, 50026 chỉ chủ quán, 50027 PIN đang bị khóa, 50028 đã vào ca, 50029 chưa vào ca, 50030 trùng SĐT khách, 50031 trùng tên đăng nhập, 50032 tự ngừng tài khoản của mình, 50033 dữ liệu nhập không hợp lệ).
+Các thủ tục báo lỗi bằng mã 50001 đến 50048 (50046 khách có gói theo ngày đang ngồi chỗ khác, 50047 tên món đã có, 50048 khách đang ngồi nhiều chỗ nên chưa bán gói theo ngày được, 50034 mã voucher không tồn tại, 50035 đã dùng, 50036 hết hạn / chưa tới ngày / đã tắt, 50037 ngày đã chốt tiền nên không đổi phân ca, 50038 số phải thu đã đổi từ lúc mở trang, 50039 mật khẩu đang bị khóa, 50040 đặt ngoài giờ mở cửa, 50041 nhân viên đã ngừng, 50043 giờ đặt không đúng mốc 30 phút, 50044 check-in ngoài giờ mở cửa). Ứng dụng dịch các mã này sang câu thông báo tiếng Anh hoặc tiếng Việt trong hàm `Db.Describe` (`Business/Db.cs`). Danh sách mã lỗi có ở đầu phần thủ tục trong `schema.sql` (50001–50011) và trong phần chú thích của `lenhcosodulieu.sql` (50012–50016 ở đầu file, 50017–50019 ở phần đặt chỗ đợt 1) và trong `upd1_2.sql` (50020 gia hạn quá giờ đóng cửa, 50021 gia hạn đè lịch đặt kế tiếp, 50042 khách vãng lai hẹn về muộn hơn lịch kế tiếp, 50022 hết thẻ rung, 50023 đơn rỗng, 50024 món ngừng bán, 50025 sai bước pha chế, 50026 chỉ chủ quán, 50027 PIN đang bị khóa, 50028 đã vào ca, 50029 chưa vào ca, 50030 trùng SĐT khách, 50031 trùng tên đăng nhập, 50032 tự ngừng tài khoản của mình, 50033 dữ liệu nhập không hợp lệ).
 
 Muốn tạo lại database từ đầu (sẽ mất toàn bộ dữ liệu):
 
@@ -371,7 +371,7 @@ StudyCafe/
     │   ├── Database.cs            Kết nối SQL Server (tự dò máy chủ), tham số, transaction
     │   ├── schema.sql             Tạo database, bảng, thủ tục bản đầu
     │   ├── seed.sql               Dữ liệu mẫu và tài khoản dùng thử
-    │   ├── lenhcosodulieu.sql     UPD1.1: tính tiền, check-out, không đến, đặt chỗ đợt 1 (chạy lại nhiều lần được)
+    │   ├── lenhcosodulieu.sql     UPD1.1: tính tiền chỗ, lịch không đến (chạy lại nhiều lần được)
     │   ├── upd1_2.sql             UPD1.2: phòng nhóm, thực đơn, đơn quầy, gia hạn, PIN, chấm công, gói, khuyến mãi, voucher, đối chiếu ca (chạy lại nhiều lần được)
     │   ├── baseline.sql           Câu SELECT ghi số doanh thu theo ngày, để so trước / sau khi cập nhật
     │   ├── test.sql               Kiểm tra quy tắc đặt chỗ, check-in, check-out
@@ -505,7 +505,7 @@ Một số việc có đánh dấu `TODO [...]` trong code (điều hướng, ch
 2. Các trang Sơ đồ chỗ và Hóa đơn (đã ẩn khỏi menu ở UPD1.2 D); thêm / sửa loại gói thành viên.
 3. Lấy ca làm thật từ bảng `PhanCa` cho dòng tên trên thanh trên (hiện đoán theo giờ máy), gom thông báo vào nút chuông.
 4. Gõ PIN bằng bàn phím (hiện chỉ bấm trên bàn phím số của màn hình); đăng nhập bằng vân tay.
-5. Ảnh riêng cho từng phòng, ảnh 7 món còn thiếu, ảnh đại diện nhân viên.
+5. Ảnh riêng cho từng phòng, ảnh đại diện nhân viên.
 6. Đưa chuỗi kết nối ra file cấu hình khi database nằm trên máy khác.
 7. Đặt món trước khi khách đến.
 

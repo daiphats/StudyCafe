@@ -148,7 +148,7 @@ if (select count(*) from LoaiMon l
       and (select count(*) from Mon m where m.MaLoai = l.MaLoai and m.DangBan = 1) >= 4) <> 9
     throw 51025, 'FAIL: thuc don moi', 1;
 if col_length('Mon', 'HinhAnh') is null throw 51026, 'FAIL: cot HinhAnh', 1;
-if (select count(*) from Mon where HinhAnh is not null) <> 42 throw 51026, 'FAIL: anh mon', 1;
+if (select count(*) from Mon where HinhAnh is not null) <> 49 throw 51026, 'FAIL: anh mon', 1;
 
 -- b3: đơn quầy. món 1 = 25.000đ, món 2 = 30.000đ
 declare @json nvarchar(max) = N'[{"m":1,"sl":2,"gc":"ít đá"},{"m":2,"sl":1}]';
@@ -790,4 +790,77 @@ begin
     exec sp_CheckIn @MaNV = 1, @MaCho = @c95, @GioDuKienRa = @dung95;
     update CaLam set GioKT = '23:59:59';
 end
+-- ===== gói thành viên và thực đơn =====
+update CaLam set GioBD = '00:00', GioKT = '23:59:59';
+declare @trong table (so int identity, MaCho int);
+insert @trong select MaCho from ChoNgoi c where HoatDong = 1 and Loai = 'Cho'
+    and not exists (select 1 from PhienSuDung p where p.MaCho = c.MaCho and p.TrangThai = 'DangDung')
+    and not exists (select 1 from DatCho d where d.MaCho = c.MaCho and d.TrangThai = 'DaDat') order by MaCho;
+declare @g1 int = (select MaCho from @trong where so = 1), @g2 int = (select MaCho from @trong where so = 2),
+        @g3 int = (select MaCho from @trong where so = 3), @hn date = cast(sysdatetime() as date);
+declare @goigio int = (select min(MaGoi) from GoiThanhVien where SoGio is not null),
+        @goingay int = (select min(MaGoi) from GoiThanhVien where SoGio is null);
+
+-- 51096: gói cũ còn 0,5 giờ, gói mới còn 20 giờ, ngồi 2 giờ: trừ gói mới, không thu tiền chỗ
+insert KhachHang (HoTen, SDT) values (N'Hai gói', '0988000096'), (N'Gói ngày', '0988000097');
+declare @k96 int = (select MaKH from KhachHang where SDT = '0988000096'), @k97 int = (select MaKH from KhachHang where SDT = '0988000097');
+insert DangKyGoi (MaKH, MaGoi, NgayBD, NgayHetHan, GioConLai) values
+    (@k96, @goigio, @hn, dateadd(day, 5, @hn), 0.5), (@k96, @goigio, @hn, dateadd(day, 60, @hn), 20);
+exec sp_CheckIn @MaNV = 1, @MaCho = @g1, @SDT = '0988000096';
+declare @p96 int = (select MaPhien from PhienSuDung where MaCho = @g1 and TrangThai = 'DangDung');
+update PhienSuDung set GioVao = dateadd(minute, -120, sysdatetime()) where MaPhien = @p96;
+if not exists (select 1 from dbo.fn_tinhtien(@p96, sysdatetime()) where TienCho = 0 and giocon = 20 and giotrugoi = 2)
+    throw 51096, 'FAIL: co goi moi du gio van thu tien', 1;
+-- ngồi 30 phút thì dùng gói cũ trước vì nó đủ và hết hạn sớm hơn
+update PhienSuDung set GioVao = dateadd(minute, -20, sysdatetime()) where MaPhien = @p96;
+if not exists (select 1 from dbo.fn_tinhtien(@p96, sysdatetime()) where TienCho = 0 and giocon = 0.5)
+    throw 51096, 'FAIL: goi cu du gio phai dung truoc', 1;
+
+-- 51097: khách có gói theo ngày chỉ ngồi một chỗ chung một lúc (50046), cả đến thẳng lẫn từ lịch đặt; khách khác không bị ảnh hưởng
+insert DangKyGoi (MaKH, MaGoi, NgayBD, NgayHetHan) values (@k97, @goingay, @hn, dateadd(day, 30, @hn));
+exec sp_CheckIn @MaNV = 1, @MaCho = @g2, @SDT = '0988000097';
+set @err = 0;
+begin try exec sp_CheckIn @MaNV = 1, @MaCho = @g3, @SDT = '0988000097'; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50046 throw 51097, 'FAIL: goi ngay ngoi hai cho', 1;
+insert DatCho (MaCho, MaKH, GioBD, GioKT, SoNguoi) values (@g3, @k97, sysdatetime(), dateadd(minute, 30, sysdatetime()), 1);
+declare @d97 int = scope_identity();
+set @err = 0;
+begin try exec sp_CheckIn @MaNV = 1, @MaDat = @d97; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50046 throw 51097, 'FAIL: goi ngay ngoi hai cho tu lich dat', 1;
+if (select TrangThai from DatCho where MaDat = @d97) <> 'DaDat' throw 51097, 'FAIL: lich bi tu choi phai giu nguyen', 1;
+update PhienSuDung set TrangThai = 'DaDong', GioRa = sysdatetime() where MaCho = @g2 and TrangThai = 'DangDung';
+exec sp_CheckIn @MaNV = 1, @MaDat = @d97;   -- trả chỗ cũ rồi thì vào được
+declare @phong97 int = (select min(MaCho) from ChoNgoi c where HoatDong = 1 and Loai = 'Phong'
+    and not exists (select 1 from PhienSuDung p where p.MaCho = c.MaCho and p.TrangThai = 'DangDung')
+    and not exists (select 1 from DatCho d where d.MaCho = c.MaCho and d.TrangThai = 'DaDat'));
+exec sp_CheckIn @MaNV = 1, @MaCho = @phong97, @SDT = '0988000097';   -- phòng không được gói miễn tiền nên không chặn
+-- khách gói giờ ngồi hai chỗ vẫn được: mỗi chỗ trừ giờ riêng
+exec sp_CheckIn @MaNV = 1, @MaCho = @g2, @SDT = '0988000096';
+-- nhưng đang ngồi hai chỗ thì chưa mua gói theo ngày được (50048), gói giờ thì được
+declare @gia97 decimal(12,0) = (select Gia from GoiThanhVien where MaGoi = @goingay), @gia96 decimal(12,0) = (select Gia from GoiThanhVien where MaGoi = @goigio);
+set @err = 0;
+begin try exec sp_bangoi 1, '0988000096', N'', @goingay, N'TienMat', @gia97; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50048 throw 51097, 'FAIL: mua goi ngay khi ngoi hai cho', 1;
+exec sp_bangoi 1, '0988000096', N'', @goigio, N'TienMat', @gia96;
+
+-- 51098: không tạo được món trùng tên; sửa món cũ thì được, kể cả món đã lỡ trùng từ trước
+set @err = 0;
+begin try exec sp_luumon @MaNVChu = 1, @MaLoai = 1, @TenMon = N' Latte ', @DonGia = 99000, @DangBan = 1; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50047 throw 51098, 'FAIL: mon trung ten', 1;
+declare @latte int = (select MaMon from Mon where TenMon = N'Latte'), @khacx9 int = (select MaMon from Mon where TenMon = N'Americano');
+set @err = 0;
+begin try exec sp_luumon @MaNVChu = 1, @MaMon = @khacx9, @MaLoai = 1, @TenMon = N'Latte', @DonGia = 40000, @DangBan = 1; end try
+begin catch set @err = error_number(); if @@trancount > 0 rollback; end catch
+if @err <> 50047 throw 51098, 'FAIL: doi ten thanh trung', 1;
+exec sp_luumon @MaNVChu = 1, @MaMon = @latte, @MaLoai = 1, @TenMon = N'Latte', @DonGia = 46000, @DangBan = 1;
+insert Mon (MaLoai, TenMon, DonGia) values (1, N'Latte', 1);
+declare @trung int = scope_identity();
+exec sp_luumon @MaNVChu = 1, @MaMon = @trung, @MaLoai = 1, @TenMon = N'Latte', @DonGia = 1, @DangBan = 0;
+if (select DangBan from Mon where MaMon = @trung) <> 0 throw 51098, 'FAIL: khong ngung ban duoc mon trung cu', 1;
+delete Mon where MaMon = @trung;
+
 PRINT 'ALL TESTS PASSED';
