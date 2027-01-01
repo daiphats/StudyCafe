@@ -45,6 +45,10 @@ Check(Rules.PasswordOk(false, "") && Rules.PasswordOk(true, "123456"), "mat-khau
 AppState.Language = AppLanguage.Vietnamese;
 Check(AppState.Duration(TimeSpan.FromMinutes(-5)) == "0 phút" && AppState.Duration(TimeSpan.FromMinutes(75)) == "1 giờ 15", "thoi-luong-am");
 
+// tổng giờ làm đọc từ SQL là số lẻ bị cắt (5 giờ 08 = 5.133333), không được hụt 1 phút
+Check(AppState.Duration(TimeSpan.FromHours(5.133333)) == "5 giờ 8" && AppState.Duration(TimeSpan.FromHours(3.066666)) == "3 giờ 4", "gio-lam-hut-phut");
+Check(AppState.Duration(new TimeSpan(0, 59, 59)) == "59 phút", "giay-le-khong-lam-tron-len-phut");
+
 // N-02: đổi lịch mà giờ cũ không còn chọn được thì phải trả về giờ cũ để báo
 var homNay = new DateTime(2026, 12, 30);
 var gioTrong = new List<TimeSpan> { TimeSpan.FromHours(9), TimeSpan.FromHours(10) };

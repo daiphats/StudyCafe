@@ -99,6 +99,17 @@ from Mon m join (values
 ) v(TenMon, HinhAnh) on v.TenMon = m.TenMon
 where not exists (select 1 from Mon where HinhAnh is not null);
 go
+-- 7 ảnh thêm sau: máy đã có 42 ảnh trước cũng nhận. chỉ điền một lần, quản lý bỏ ảnh rồi thì không điền lại
+update m set HinhAnh = v.HinhAnh
+from Mon m join (values
+    (N'Trà xanh không độ', 'tra_xanh_khong_do.jpg'), (N'Sting dâu', 'sting_dau.jpg'), (N'Number 1', 'number_1.jpg'),
+    (N'Warrior nho', 'warrior_nho.jpg'), (N'Cookie đá xay', 'cookie_da_xay.jpg'), (N'Bánh mì ốp la', 'banh_mi_op_la.jpg'),
+    (N'Hạt hướng dương', 'hat_huong_duong.jpg')
+) v(TenMon, HinhAnh) on v.TenMon = m.TenMon
+where m.HinhAnh is null
+  and not exists (select 1 from Mon where HinhAnh in ('tra_xanh_khong_do.jpg', 'sting_dau.jpg', 'number_1.jpg', 'warrior_nho.jpg',
+                                                      'cookie_da_xay.jpg', 'banh_mi_op_la.jpg', 'hat_huong_duong.jpg'));
+go
 
 -- b3: HoaDon.MaPhien cho phép null (đơn quầy không có phiên). ràng buộc unique và khóa ngoại cũ do sql server tự đặt tên,
 -- phải gỡ ra mới đổi được cột, rồi tạo lại: khóa ngoại như cũ, unique thay bằng chỉ mục lọc "where MaPhien is not null".
@@ -147,6 +158,13 @@ go
 -- b4: giờ dự kiến khách về
 if col_length('PhienSuDung', 'GioDuKienRa') is null
     alter table PhienSuDung add GioDuKienRa datetime2(0) null;
+go
+
+-- món bán trong ngày, báo cáo và xem hóa đơn lọc theo hai cột này
+if not exists (select 1 from sys.indexes where object_id = object_id('HoaDon') and name = 'ix_hoadon_ngaylap')
+    create index ix_hoadon_ngaylap on HoaDon(NgayLap);
+if not exists (select 1 from sys.indexes where object_id = object_id('ChiTietHoaDon') and name = 'ix_chitiet_hoadon')
+    create index ix_chitiet_hoadon on ChiTietHoaDon(MaHD);
 go
 
 -- ===== voucher: quản lý tạo theo đợt, mỗi phiếu một mã dùng một lần =====
@@ -462,6 +480,15 @@ begin
             if nullif(@SDT, '') is not null exec sp_LayKhach @SDT, @HoTen, @makh output;
         end
 
+        -- gói theo ngày miễn tiền chỗ chung nên chỉ cho ngồi một chỗ một lúc; khóa dòng khách để hai máy không cùng nhận.
+        declare @khoakhach int = (select MaKH from KhachHang with (updlock, holdlock) where MaKH = @makh);
+        if exists (select 1 from ChoNgoi where MaCho = @MaCho and Loai = 'Cho')
+           and exists (select 1 from PhienSuDung p join ChoNgoi c on c.MaCho = p.MaCho
+                       where p.MaKH = @makh and p.TrangThai = 'DangDung' and c.Loai = 'Cho')
+           and exists (select 1 from DangKyGoi where MaKH = @makh and GioConLai is null
+                       and cast(@now as date) between NgayBD and NgayHetHan)
+            throw 50046, 'GoiNgay', 1;
+
         insert PhienSuDung (MaCho, MaNV, MaKH, MaDat, GioDuKienRa) values (@MaCho, @MaNV, @makh, @MaDat, @GioDuKienRa);
         set @maphien = scope_identity();
         insert HoaDon (MaPhien) values (@maphien);
@@ -471,7 +498,7 @@ begin
 end
 go
 
--- bản sp_DatCho cập nhật (ghi đè bản trong lenhcosodulieu.sql):
+-- bản sp_DatCho cập nhật (ghi đè bản trong schema.sql):
 --   1. chặn đặt ngoài giờ mở cửa (CaLam: min(GioBD)..max(GioKT)) → lỗi 50040.
 --   2. chặn đặt chồng lên khách đang ngồi: @GioBD sớm hơn mốc muộn hơn giữa (now + 30 phút) và GioDuKienRa → lỗi 50006.
 --   3. giờ bắt đầu và kết thúc phải đúng mốc 30 phút → lỗi 50043.
@@ -552,7 +579,8 @@ go
      50039 mật khẩu đang bị khóa (sai 5 lần)
      50040 khung giờ đặt ngoài giờ mở cửa    50041 nhân viên đã ngừng hoạt động
      50043 giờ đặt không đúng mốc 30 phút    50044 check-in ngoài giờ mở cửa
-     50045 hẹn về sau giờ đóng cửa
+     50045 hẹn về sau giờ đóng cửa           50046 khách có gói theo ngày đang ngồi chỗ khác
+     50047 tên món đã có                     50048 khách đang ngồi nhiều chỗ, chưa bán gói theo ngày được
    ===================================================================================================== */
 
 -- c1: PIN quầy
@@ -787,10 +815,16 @@ create or alter procedure sp_luumon
 as
 begin
     set nocount on;
+    set xact_abort on;
     exec sp_kiemtrachuquan @MaNVChu;
     if nullif(ltrim(rtrim(@TenMon)), N'') is null or @DonGia is null or @DonGia < 0 or @DangBan is null
        or not exists (select 1 from LoaiMon where MaLoai = @MaLoai)
         throw 50033, 'mon', 1;
+    begin tran;
+    -- chỉ xét khi thêm hoặc đổi tên: món đã lỡ trùng từ trước vẫn sửa giá, ngừng bán được
+    if exists (select 1 from Mon with (updlock, holdlock) where TenMon = ltrim(rtrim(@TenMon)) and (@MaMon is null or MaMon <> @MaMon))
+       and not exists (select 1 from Mon where MaMon = @MaMon and TenMon = ltrim(rtrim(@TenMon)))
+        throw 50047, 'trungMon', 1;
     if @MaMon is null
     begin
         insert Mon (MaLoai, TenMon, DonGia, DangBan, HinhAnh)
@@ -804,6 +838,7 @@ begin
         where MaMon = @MaMon;
         if @@rowcount = 0 throw 50033, 'mon', 1;
     end
+    commit;
     select @MaMon as MaMon;
 end
 go
@@ -843,6 +878,10 @@ begin
     if @gia <> @tongdaxem throw 50013, 'tongdoi', 1;
     begin tran;
         exec sp_LayKhach @SDT, @HoTen, @MaKH output;
+        -- đang ngồi từ hai chỗ chung mà mua gói theo ngày thì chỗ nào cũng thành miễn phí (cùng luật 50046 ở sp_CheckIn)
+        if @sogio is null and (select count(*) from PhienSuDung p join ChoNgoi c on c.MaCho = p.MaCho
+                               where p.MaKH = @MaKH and p.TrangThai = 'DangDung' and c.Loai = 'Cho') > 1
+            throw 50048, 'NhieuCho', 1;
         insert HoaDon (MaPhien, LoaiHD, TienMon, TongTien, HinhThucTT, NgayLap, TrangThai, MaNV)
         values (null, 'Goi', 0, @gia, @hinhthuc, @now, 'DaTT', @MaNV);
         set @mahd = scope_identity();

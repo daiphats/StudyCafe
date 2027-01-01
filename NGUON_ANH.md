@@ -1,6 +1,6 @@
 # Nguồn ảnh
 
-Ảnh trong `StudyCafe_Ver1/Resources/Images` lấy từ Wikimedia Commons và Flickr. Ảnh đã được thu nhỏ; ứng dụng cắt ảnh theo khung khi hiển thị. Mỗi ảnh giữ giấy phép gốc ghi dưới đây.
+Trừ mục cuối trang, ảnh trong `StudyCafe_Ver1/Resources/Images` lấy từ Wikimedia Commons và Flickr. Ảnh đã được thu nhỏ; ứng dụng cắt ảnh theo khung khi hiển thị. Mỗi ảnh giữ giấy phép gốc ghi dưới đây.
 
 | File | Tên gốc | Tác giả | Giấy phép |
 |---|---|---|---|
@@ -48,3 +48,8 @@
 | tra_vai.jpg | [Litchi chinensis Luc Viatour.jpg](https://commons.wikimedia.org/wiki/File:Litchi_chinensis_Luc_Viatour.jpg) | Luc Viatour | [CC BY-SA 3.0](http://creativecommons.org/licenses/by-sa/3.0/) |
 | trai_cay_dia.jpg | [20241006 Fruit Platter anagoria.jpg](https://commons.wikimedia.org/wiki/File:20241006_Fruit_Platter_anagoria.jpg) | Anagoria | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | xuc_xich_nuong.jpg | [Flickr - cyclonebill - Pølser.jpg](https://commons.wikimedia.org/wiki/File:Flickr_-_cyclonebill_-_P%C3%B8lser.jpg) | cyclonebill | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) |
+
+## Ảnh do thành viên nhóm cung cấp
+
+Các ảnh sau do thành viên nhóm gửi, **chưa xác định tác giả và giấy phép**, chỉ dùng cho bài tập. Cần thay bằng ảnh tự chụp hoặc ảnh có giấy phép trước khi dùng thật:
+`tra_xanh_khong_do.jpg`, `sting_dau.jpg`, `number_1.jpg`, `warrior_nho.jpg`, `cookie_da_xay.jpg`, `banh_mi_op_la.jpg`, `hat_huong_duong.jpg`.

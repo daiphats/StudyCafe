@@ -102,6 +102,11 @@ public static class Db
         50043 => AppState.L("Start and end times must be on a 30-minute mark.", "Giờ bắt đầu và kết thúc phải đúng mốc 30 phút."),
         50044 => AppState.L("The café is closed now, so check-in is not available.", "Quán đang ngoài giờ mở cửa nên chưa check-in được."),
         50045 => AppState.L("The leaving time is after closing time.", "Giờ dự kiến về sau giờ đóng cửa."),
+        50046 => AppState.L("This customer's day pass is already in use at another seat. Check the other person in as a walk-in.",
+                            "Khách này có gói theo ngày và đang ngồi chỗ khác. Hãy check-in người còn lại như khách vãng lai."),
+        50047 => AppState.L("This item name already exists. Edit that item instead.", "Tên món này đã có. Hãy sửa món đó thay vì thêm mới."),
+        50048 => AppState.L("This customer is using more than one seat. Check out the extra seats before selling a day pass.",
+                            "Khách này đang ngồi nhiều chỗ. Hãy check-out bớt trước khi bán gói theo ngày."),
         // UPD1.2 D: lỗi không lường trước: nói phải làm gì, không hiện câu lỗi kỹ thuật (câu gốc ghi ra cửa sổ Output khi chạy Debug)
         -1 or 2 or 53 or 258 or 4060 or 18456 or 233 or 10054 or 10060 or 11001 => AppState.L(
             "Can't reach the database. Check that SQL Server is running (or run TaoDatabase.bat), then try again.",
@@ -595,7 +600,7 @@ public static class Db
     public static Task<List<TopItem>> TopItemsAsync() => db.QueryAsync("""
         SELECT TOP 4 m.TenMon, SUM(ct.SoLuong), MAX(m.HinhAnh)
         FROM ChiTietHoaDon ct JOIN HoaDon h ON h.MaHD = ct.MaHD JOIN Mon m ON m.MaMon = ct.MaMon
-        WHERE CAST(h.NgayLap AS date) = CAST(SYSDATETIME() AS date)
+        WHERE h.NgayLap >= CAST(SYSDATETIME() AS date) AND h.NgayLap < DATEADD(DAY, 1, CAST(SYSDATETIME() AS date))
         GROUP BY m.TenMon
         ORDER BY SUM(ct.SoLuong) DESC, m.TenMon
         """, r => new TopItem(r.GetString(0), r.GetInt32(1), r.IsDBNull(2) ? null : r.GetString(2)));

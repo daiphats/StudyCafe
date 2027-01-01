@@ -37,6 +37,7 @@ public static class AppState
     public static string Duration(TimeSpan time)
     {
         if (time < TimeSpan.Zero) time = TimeSpan.Zero; // đồng hồ máy lệch với SQL Server
+        time = TimeSpan.FromSeconds(Math.Round(time.TotalSeconds)); // số giờ lẻ từ SQL bị cắt đuôi, không làm tròn thì hụt 1 phút
         int h = (int)time.TotalHours;
         int m = time.Minutes;
         if (IsEnglish) return h > 0 ? $"{h}h {m}m" : $"{m}m";

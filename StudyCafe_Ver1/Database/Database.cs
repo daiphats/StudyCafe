@@ -122,59 +122,6 @@ public class Database
     }
 
     /// <summary>
-    /// Tương đương hàm Execute(string strSQL) trả về DataTable trong Lab 08 (bản async + có SqlParameter).
-    /// Dùng khi cần đọc dữ liệu dạng bảng động (DataTable) mà không cần định nghĩa model trước.
-    /// </summary>
-    public async Task<DataTable> ExecuteDataTableAsync(string sql, params (string Name, object? Value)[] args)
-    {
-        // Bước 1: Mở kết nối
-        await using var connection = await OpenConnectionAsync();
-
-        // Bước 2: Gắn câu SQL + tham số
-        await using var command = CreateCommand(connection, sql, args);
-
-        // Bước 3: Thực thi đọc dữ liệu và nạp vào DataTable
-        await using var reader = await command.ExecuteReaderAsync();
-        var table = new DataTable();
-        table.Load(reader);
-        return table;
-        // Bước 4: Tự động đóng kết nối nhờ "await using"
-    }
-
-    /// <summary>
-    /// Tương đương hàm ExecuteNonQuery trong Lab 08.
-    /// Dùng cho các lệnh INSERT, UPDATE, DELETE không trả về bảng dữ liệu; trả về số dòng bị tác động.
-    /// </summary>
-    public async Task<int> ExecuteNonQueryAsync(string sql, params (string Name, object? Value)[] args)
-    {
-        // Bước 1: Mở kết nối
-        await using var connection = await OpenConnectionAsync();
-
-        // Bước 2: Gắn câu SQL + tham số
-        await using var command = CreateCommand(connection, sql, args);
-
-        // Bước 3: Thực thi lệnh ghi dữ liệu
-        return await command.ExecuteNonQueryAsync();
-        // Bước 4: Tự động đóng kết nối nhờ "await using"
-    }
-
-    /// <summary>
-    /// Thực thi truy vấn chỉ lấy đúng 1 ô giá trị đầu tiên (hàng 1, cột 1), ví dụ COUNT(*), SUM(...), SCOPE_IDENTITY().
-    /// </summary>
-    public async Task<object?> ExecuteScalarAsync(string sql, params (string Name, object? Value)[] args)
-    {
-        // Bước 1: Mở kết nối
-        await using var connection = await OpenConnectionAsync();
-
-        // Bước 2: Gắn câu SQL + tham số
-        await using var command = CreateCommand(connection, sql, args);
-
-        // Bước 3: Thực thi lấy 1 giá trị đơn
-        return await command.ExecuteScalarAsync();
-        // Bước 4: Tự động đóng kết nối nhờ "await using"
-    }
-
-    /// <summary>
     /// Gọi Stored Procedure trong SQL Server (như sp_DatCho, sp_HuyDat, sp_CheckIn, sp_capnhatkhongden).
     /// Đặt CommandType = StoredProcedure để SQL Server thực thi trực tiếp thủ tục lưu trữ với tham số chuẩn.
     /// </summary>
